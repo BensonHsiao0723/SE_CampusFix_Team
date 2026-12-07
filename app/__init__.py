@@ -30,10 +30,12 @@ def create_app(test_config=None):
     app = Flask(__name__, instance_relative_config=True,
                 static_folder=os.path.join(PROJECT_ROOT, "public", "static"))
     db_url = database_url()
+    # Vercel 上還沒連 Neon 時，唯讀檔案系統只有 /tmp 能寫：先讓網站能開（資料不會永久保存）
+    default_sqlite = ("/tmp/campusfix.sqlite" if os.environ.get("VERCEL")
+                      else os.path.join(app.instance_path, "campusfix.sqlite"))
     app.config.from_mapping(
         SECRET_KEY=_secret_key(db_url),
-        DATABASE=os.environ.get("DATABASE_PATH",
-                                os.path.join(app.instance_path, "campusfix.sqlite")),
+        DATABASE=os.environ.get("DATABASE_PATH", default_sqlite),
         DATABASE_URL=db_url,  # 有值就用 Postgres（Neon），沒有就用 SQLite
         API_KEYS=_api_keys_from_env(),
         API_RATE_LIMIT=int(os.environ.get("API_RATE_LIMIT", "60")),
@@ -46,7 +48,7 @@ def create_app(test_config=None):
     app.json.sort_keys = False
 
     # Vercel 的檔案系統是唯讀的；用 Postgres 時不需要 instance 資料夾
-    if not app.config["DATABASE_URL"]:
+    if not app.config["DATABASE_URL"] and not os.environ.get("VERCEL"):
         os.makedirs(app.instance_path, exist_ok=True)
         os.makedirs(os.path.dirname(app.config["DATABASE"]) or ".", exist_ok=True)
 
