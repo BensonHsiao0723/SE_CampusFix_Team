@@ -1,10 +1,17 @@
 {% extends 'base.html' %}
 {% block title %}Report a problem – CampusFix{% endblock %}
 {% block content %}
-<h1>Report a problem</h1>
-{# CF-6：送出前先查查看有沒有人已經回報過同樣的問題 #}
+<div class="page-header">
+  <div>
+    <h1>Report a problem</h1>
+    <p class="lead">Tell the facilities team what is broken. Staff will update the status as they work on it.</p>
+  </div>
+</div>
+
+<div class="columns">
+{# CF-6：送出前先查查看有沒有人已經回報過同樣的問題（桌機在右側、手機在表單上方） #}
 <section class="card" id="check-existing">
-  <h2>Check existing reports first</h2>
+  <h2>{{ icon('search-check') }}Check existing reports first</h2>
   <p>Someone may have reported the same problem already. Search by keyword and location before you submit.</p>
   <form class="inline" method="get" action="{{ url_for('reports.new_report') }}#check-existing">
     <input name="check_q" placeholder="Keyword" value="{{ check_q }}" aria-label="Keyword">
@@ -14,59 +21,73 @@
         <option {% if check_location == loc %}selected{% endif %}>{{ loc }}</option>
       {% endfor %}
     </select>
-    <button type="submit">Check</button>
+    <button class="btn-secondary" type="submit">Check</button>
   </form>
 
   {% if checked %}
     {% if similar %}
-    <p><strong>{{ similar|length }} existing report(s) found.</strong> If one of them is your problem, open it instead of submitting a new one.</p>
-    <table>
-      <thead><tr><th>ID</th><th>Title</th><th>Location</th><th>Status</th></tr></thead>
-      <tbody>
+    <p class="result"><strong>{{ similar|length }} existing report(s) found.</strong> If one of them is your problem, open it instead of submitting a new one.</p>
+    <ul class="similar">
       {% for r in similar %}
-        <tr>
-          <td><a href="{{ url_for('reports.detail', report_id=r['id']) }}">#{{ r['id'] }}</a></td>
-          <td>{{ r['title'] }}</td><td>{{ r['location'] }}</td>
-          <td><span class="status">{{ r['status'] }}</span></td>
-        </tr>
+        <li>
+          <div class="top">
+            <a href="{{ url_for('reports.detail', report_id=r['id']) }}">#{{ r['id'] }}</a>
+            <span class="status status-{{ r['status']|lower|replace(' ', '-') }}">{{ r['status'] }}</span>
+          </div>
+          <strong>{{ r['title'] }}</strong>
+          <small>{{ r['location'] }}</small>
+        </li>
       {% endfor %}
-      </tbody>
-    </table>
-    <p>Not the same problem? You can still submit a new report below.</p>
+    </ul>
+    <p class="foot">Not the same problem? You can still submit a new report below.</p>
     {% else %}
-    <p class="empty">No matching reports. You can submit a new report below.</p>
+    <p class="result empty">No matching reports. You can submit a new report below.</p>
     {% endif %}
   {% endif %}
 </section>
 
-<h2>New report</h2>
-<form method="post" novalidate>
-  <label for="title">Title</label>
-  <input id="title" name="title" value="{{ form.get('title', '') }}">
-  {% if errors.title %}<p class="error">{{ errors.title }}</p>{% endif %}
+<form class="card form-card" method="post" novalidate>
+  <h2>New report</h2>
+  <div class="field">
+    <label for="title">Title</label>
+    <input id="title" name="title" value="{{ form.get('title', '') }}" placeholder="e.g. Projector not working" {% if errors.title %}class="is-invalid" aria-invalid="true"{% endif %}>
+    {% if errors.title %}<p class="error">{{ errors.title }}</p>{% endif %}
+  </div>
 
-  <label for="location">Location</label>
-  <select id="location" name="location">
-    <option value="">-- choose --</option>
-    {% for loc in locations %}
-      <option {% if form.get('location') == loc %}selected{% endif %}>{{ loc }}</option>
-    {% endfor %}
-  </select>
-  {% if errors.location %}<p class="error">{{ errors.location }}</p>{% endif %}
+  <div class="field-row">
+    <div class="field">
+      <label for="location">Location</label>
+      <select id="location" name="location" {% if errors.location %}class="is-invalid" aria-invalid="true"{% endif %}>
+        <option value="">-- choose --</option>
+        {% for loc in locations %}
+          <option {% if form.get('location') == loc %}selected{% endif %}>{{ loc }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.location %}<p class="error">{{ errors.location }}</p>{% endif %}
+    </div>
 
-  <label for="category">Category</label>
-  <select id="category" name="category">
-    <option value="">-- choose --</option>
-    {% for cat in categories %}
-      <option {% if form.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
-    {% endfor %}
-  </select>
-  {% if errors.category %}<p class="error">{{ errors.category }}</p>{% endif %}
+    <div class="field">
+      <label for="category">Category</label>
+      <select id="category" name="category" {% if errors.category %}class="is-invalid" aria-invalid="true"{% endif %}>
+        <option value="">-- choose --</option>
+        {% for cat in categories %}
+          <option {% if form.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.category %}<p class="error">{{ errors.category }}</p>{% endif %}
+    </div>
+  </div>
 
-  <label for="description">Description</label>
-  <textarea id="description" name="description" rows="5">{{ form.get('description', '') }}</textarea>
-  {% if errors.description %}<p class="error">{{ errors.description }}</p>{% endif %}
+  <div class="field">
+    <label for="description">Description</label>
+    <textarea id="description" name="description" rows="5" placeholder="Describe what is broken, where exactly, and since when." {% if errors.description %}class="is-invalid" aria-invalid="true"{% endif %}>{{ form.get('description', '') }}</textarea>
+    {% if errors.description %}<p class="error">{{ errors.description }}</p>{% endif %}
+  </div>
 
-  <button type="submit">Submit report</button>
+  <div class="form-actions">
+    <a class="btn btn-secondary" href="{{ url_for('reports.list_reports') }}">Cancel</a>
+    <button type="submit">Submit report</button>
+  </div>
 </form>
+</div>
 {% endblock %}

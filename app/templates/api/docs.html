@@ -1,0 +1,68 @@
+{% from '_icons.html' import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CampusFix API Docs</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
+  {# 不載入 style.css：它的全域 button/input 樣式會蓋掉 Swagger UI，這裡只放同一套 token 與頂部列 #}
+  <style>
+    :root { --surface: #fff; --surface-2: #F9FAFB; --border: #E2E5EA; --ink: #111827; --muted: #5B6474; --accent: #2350D2; --accent-soft: #EAF0FF; --accent-ink: #1A3DA6; --r: 8px; --r-lg: 12px;
+            --font: "Inter", system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: #F5F6F8; color: var(--ink); }
+    a { text-decoration: none; }
+    .app-bar { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); }
+    .app-bar-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: 64px; padding: 0 32px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; font-size: 17px; }
+    .brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--accent); color: #fff; }
+    .brand-mark svg { width: 16px; height: 16px; }
+    @media (max-width: 720px) { .app-bar-inner { height: 56px; padding: 0 16px; } }
+  </style>
+  <style>
+    .docs-nav { display: flex; align-items: center; gap: 4px; }
+    .docs-nav a { padding: 8px 12px; border-radius: var(--r); color: var(--muted); font-size: 14px; font-weight: 500; }
+    .docs-nav a:hover { background: var(--surface-2); color: var(--ink); text-decoration: none; }
+    .badge-api { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11px; font-weight: 600; }
+    #swagger { max-width: 1104px; margin: 0 auto; padding: 8px 32px 48px; }
+    /* 讓 Swagger UI 貼近 CampusFix 的字體與顏色 */
+    .swagger-ui, .swagger-ui .info .title, .swagger-ui .opblock-tag, .swagger-ui .opblock .opblock-summary-description,
+    .swagger-ui .btn, .swagger-ui select, .swagger-ui input, .swagger-ui textarea, .swagger-ui table thead tr th,
+    .swagger-ui .parameter__name, .swagger-ui .response-col_status, .swagger-ui .model-title, .swagger-ui .tab li { font-family: var(--font); }
+    .swagger-ui .info .title { color: var(--ink); letter-spacing: -0.02em; }
+    .swagger-ui .info { margin: 32px 0 24px; }
+    .swagger-ui .scheme-container { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: none; padding: 16px 20px; }
+    .swagger-ui .opblock { border-radius: var(--r); box-shadow: none; }
+    .swagger-ui .opblock-tag { border-bottom-color: var(--border); }
+    .swagger-ui .btn.authorize { color: var(--accent); border-color: var(--accent); }
+    .swagger-ui .btn.authorize svg { fill: var(--accent); }
+    .swagger-ui .btn.execute { background: var(--accent); border-color: var(--accent); }
+    .swagger-ui select, .swagger-ui input[type=text] { min-height: 0; }
+    .swagger-ui .topbar { display: none; }
+    @media (max-width: 720px) {
+      .docs-nav a.hide-sm, .badge-api { display: none; }
+      .docs-nav a { padding: 8px; white-space: nowrap; font-size: 13px; }
+      #swagger { padding: 0 8px 32px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-bar">
+    <div class="app-bar-inner">
+      <a class="brand" href="{{ url_for('reports.list_reports') }}"><span class="brand-mark">{{ icon('wrench') }}</span><span>CampusFix</span><span class="badge-api">API</span></a>
+      <nav class="docs-nav">
+        <a href="{{ url_for('api.demo') }}">External demo</a>
+        <a class="hide-sm" href="{{ url_for('api.openapi') }}">openapi.json</a>
+        <a href="{{ url_for('reports.list_reports') }}">Back to app</a>
+      </nav>
+    </div>
+  </header>
+  <div id="swagger"></div>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+  <script>
+    SwaggerUIBundle({ url: "{{ url_for('api.openapi') }}", dom_id: "#swagger", deepLinking: true });
+  </script>
+</body>
+</html>

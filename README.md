@@ -63,6 +63,52 @@ Fictional accounts for demonstration only (no real personal data is used anywher
 
 Submitting and viewing reports does not require signing in; the staff page does.
 
+## Public REST API (final project)
+
+Other websites and tools can read CampusFix data as JSON. Interactive docs are at `/api/docs`, the OpenAPI spec is at
+`/api/v1/openapi.json`, and `/api/demo` is a sample "external site" that only uses `fetch()`.
+
+| Method | Path | Auth | What it returns |
+|---|---|---|---|
+| GET | `/api/v1/reports?q=&location=&status=&limit=&offset=` | none | Paged list, newest first (same search rules as the website) |
+| GET | `/api/v1/reports/{id}` | none | One report (resolution note only when Resolved) |
+| GET | `/api/v1/reports.csv` | none | CSV export (works with Google Sheets `=IMPORTDATA(url)`) |
+| GET | `/api/v1/stats` | none | Counts by status, location, category |
+| GET | `/api/v1/meta` | none | Allowed locations, categories, statuses |
+| POST | `/api/v1/reports` | `X-API-Key` | Create a report (201 + `Location` header) |
+| PATCH | `/api/v1/reports/{id}` | `X-API-Key` | Change status; note required for Resolved |
+
+- GET endpoints send `Access-Control-Allow-Origin: *`, so any web page can call them.
+- Errors always look like `{"error": {"code", "message", "details"}}` (400, 401, 403, 404, 422, 429).
+- Rate limit: 60 requests per minute per IP (`API_RATE_LIMIT`), with `X-RateLimit-*` and `Retry-After` headers.
+- API keys come from the `API_KEYS` environment variable (comma separated). Locally it defaults to `demo-key-123`.
+
+```bash
+curl http://127.0.0.1:5000/api/v1/reports?status=Resolved
+curl -X POST http://127.0.0.1:5000/api/v1/reports -H "X-API-Key: demo-key-123" -H "Content-Type: application/json" \
+     -d '{"title":"Lamp broken","location":"Library","category":"Facility","description":"3F desk lamp"}'
+```
+
+## Deploy (Vercel + Neon Postgres, free)
+
+The live site runs on Vercel (serverless Flask, does not sleep) with a free Neon Postgres database.
+Vercel's filesystem is read-only, so a SQLite file cannot keep data there; when `DATABASE_URL` is set the app
+talks to Postgres instead (`app/db.py` translates the project's SQLite SQL). Locally and in tests it still uses SQLite.
+
+1. On https://vercel.com: **Add New > Project**, import this GitHub repo, branch `final-project`. No build settings needed
+   (`wsgi.py` is detected as the Flask entry point; `vercel.json` sets the Singapore region `sin1`).
+2. In the project: **Storage > Create Database > Neon**, region **Singapore**, connect it to the project.
+   This adds `DATABASE_URL` automatically. Then **Deployments > Redeploy**.
+3. On the first request the app creates the tables and adds the demo accounts and demo reports. Redeploying never
+   deletes data.
+
+Optional environment variables: `SECRET_KEY` (otherwise derived from `DATABASE_URL`), `API_KEYS` (default `demo-key-123`),
+`API_RATE_LIMIT`. Static files live in `public/static` so Vercel serves them from its CDN.
+
+`render.yaml` / `Procfile` are kept for a gunicorn host; on Render's free plan data resets on every restart.
+
+`flask --app app init-db --seed` resets the local database and adds the same demo reports.
+
 ## Behaviour notes
 
 **Search (CF-9, CF-10, CF-6)**
@@ -109,14 +155,18 @@ Tests use a temporary database, so they never touch `instance/campusfix.sqlite`.
 app/
   __init__.py      app factory, blueprints, 403 access-denied page   (CF-21)
   constants.py     locations, categories, statuses, roles
-  schema.sql       database tables
-  db.py            SQLite connection, init-db command, demo accounts
+  schema.sql       database tables (SQLite, local and tests)
+  schema_pg.sql    same tables for Neon Postgres (Vercel)
+  db.py            SQLite / Postgres connection, init-db command, demo accounts
   auth.py          login / logout / role checks                      (CF-12)
   reports.py       submit, check, list, search, detail               (CF-4 to CF-11, CF-6)
   staff.py         staff dashboard and status update                 (CF-13)
+  api.py           public REST API, Swagger docs, external demo page
   templates/       HTML pages (Jinja)
-  static/          CSS
+public/static/     CSS (served by Vercel's CDN, and by Flask locally)
+design/            campusfix.pen UI/UX design (Pen)
 tests/             pytest tests (see table above)
+wsgi.py, vercel.json  Vercel entry point and settings
 ```
 
 ## Team

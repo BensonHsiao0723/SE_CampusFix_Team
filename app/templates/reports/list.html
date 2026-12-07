@@ -1,44 +1,78 @@
 {% extends 'base.html' %}
 {% block title %}Reports – CampusFix{% endblock %}
 {% block content %}
-<h1>Reports</h1>
+<div class="page-header">
+  <div>
+    <h1>Reports</h1>
+    <p class="lead">Facility problems reported across campus. Search before you report a new one.</p>
+  </div>
+  <a class="btn" href="{{ url_for('reports.new_report') }}">{{ icon('plus') }}Report a problem</a>
+</div>
 
-<form class="inline" method="get" action="{{ url_for('reports.lookup') }}">
-  <label for="id">Open report by ID</label>
-  <input id="id" name="id" inputmode="numeric">
-  <button type="submit">Open</button>
-</form>
+{# 統計數字來自公開 API /api/v1/stats（瀏覽器端讀取；讀不到就整排隱藏，不影響列表） #}
+<section class="stats" id="stats" aria-label="Report statistics" hidden>
+  <div class="stat"><div class="stat-label">Total reports</div><div class="stat-value" data-stat="total">–</div><div class="stat-hint">all time</div></div>
+  <div class="stat"><div class="stat-label">Open</div><div class="stat-value" data-stat="open">–</div><div class="stat-hint">Submitted + In Progress</div></div>
+  <div class="stat"><div class="stat-label">In progress</div><div class="stat-value" data-stat="progress">–</div><div class="stat-hint">being handled</div></div>
+  <div class="stat"><div class="stat-label">Resolution rate</div><div class="stat-value good" data-stat="rate">–</div><div class="stat-hint" data-stat="resolved">resolved</div></div>
+</section>
 
-{# Sprint 2 (CF-9/CF-10)：搜尋表單已放好，後端邏輯在 reports.list_reports 的 TODO #}
-<form class="inline" method="get">
-  <input name="q" placeholder="Keyword" value="{{ keyword }}">
-  <select name="location">
-    <option value="">All locations</option>
-    {% for loc in locations %}
-      <option {% if location == loc %}selected{% endif %}>{{ loc }}</option>
-    {% endfor %}
-  </select>
-  <button type="submit">Search</button>
-</form>
+<div class="toolbar">
+  {# Sprint 2 (CF-9/CF-10)：關鍵字 + 地點搜尋 #}
+  <form class="inline search" method="get">
+    <span class="input-icon">{{ icon('search') }}<input name="q" placeholder="Keyword" value="{{ keyword }}" aria-label="Keyword"></span>
+    <span class="input-icon loc-select">{{ icon('map-pin') }}<select name="location" aria-label="Location">
+      <option value="">All locations</option>
+      {% for loc in locations %}
+        <option {% if location == loc %}selected{% endif %}>{{ loc }}</option>
+      {% endfor %}
+    </select></span>
+    <button class="btn-secondary" type="submit">Search</button>
+  </form>
+  <span class="divider" aria-hidden="true"></span>
+  <form class="inline lookup" method="get" action="{{ url_for('reports.lookup') }}">
+    <label for="id" class="sr-only">Open report by ID</label>
+    <span class="input-icon">{{ icon('hash') }}<input id="id" name="id" inputmode="numeric" placeholder="Open by ID"></span>
+    <button class="btn-secondary" type="submit">Open</button>
+  </form>
+</div>
 
 {% if reports %}
+<div class="table-wrap">
 <table>
-  <thead><tr><th>ID</th><th>Title</th><th>Location</th><th>Category</th><th>Status</th><th>Submitted</th></tr></thead>
+  <thead><tr><th>ID</th><th>Title</th><th>Location</th><th>Status</th><th>Submitted</th></tr></thead>
   <tbody>
   {% for r in reports %}
     <tr>
-      <td><a href="{{ url_for('reports.detail', report_id=r['id']) }}">#{{ r['id'] }}</a></td>
-      <td>{{ r['title'] }}</td><td>{{ r['location'] }}</td><td>{{ r['category'] }}</td>
-      <td><span class="status">{{ r['status'] }}</span></td><td>{{ r['created_at'] }}</td>
+      <td class="id"><a href="{{ url_for('reports.detail', report_id=r['id']) }}">#{{ r['id'] }}</a></td>
+      <td class="title">{{ r['title'] }}<span class="sub">{{ r['category'] }}</span></td>
+      <td class="loc">{{ r['location'] }}</td>
+      <td class="st"><span class="status status-{{ r['status']|lower|replace(' ', '-') }}">{{ r['status'] }}</span></td>
+      <td class="date">{{ r['created_at'] }}</td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% elif keyword or location %}
 {# CF-9 AC4 / CF-10：有輸入關鍵字或選了地點，但沒有符合的報修 #}
-<p class="empty">No matching reports</p>
+<div class="empty-state"><p class="empty">No matching reports</p></div>
 {% else %}
 {# CF-7：資料庫裡還沒有任何報修 #}
-<p class="empty">No reports yet.</p>
+<div class="empty-state"><p class="empty">No reports yet.</p></div>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  fetch("{{ url_for('api.stats') }}").then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (s) {
+    var set = function (k, v) { document.querySelector('[data-stat="' + k + '"]').textContent = v; };
+    set("total", s.total);
+    set("open", s.open);
+    set("progress", s.by_status["In Progress"]);
+    set("rate", Math.round(s.resolution_rate * 100) + "%");
+    set("resolved", s.by_status["Resolved"] + " resolved");
+    document.getElementById("stats").hidden = false;
+  }).catch(function () {});
+</script>
 {% endblock %}

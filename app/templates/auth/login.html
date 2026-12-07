@@ -1,12 +1,21 @@
 {% extends 'base.html' %}
 {% block title %}Log in – CampusFix{% endblock %}
 {% block content %}
-<h1>Log in</h1>
-<form method="post">
-  <label for="username">Username</label>
-  <input id="username" name="username" autocomplete="username">
-  <label for="password">Password</label>
-  <input id="password" name="password" type="password" autocomplete="current-password">
-  <button type="submit">Log in</button>
-</form>
+<div class="center">
+  <form class="card auth-card" method="post">
+    <div class="icon-tile">{{ icon('log-in') }}</div>
+    <h1>Log in</h1>
+    <p class="lead">Staff log in to update report status.</p>
+    <div class="field">
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" autofocus>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password">
+    </div>
+    <button type="submit">Log in</button>
+    <p class="note">{{ icon('info') }}<span>Demo accounts are listed in the README.</span></p>
+  </form>
+</div>
 {% endblock %}

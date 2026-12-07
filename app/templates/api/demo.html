@@ -1,0 +1,105 @@
+{% from '_icons.html' import icon %}
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>外部網站串接示範 · CampusFix API</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    .demo-bar { background: var(--ink); color: #fff; }
+    .demo-bar .app-bar-inner { height: 56px; }
+    .demo-bar .brand { color: #fff; font-size: 15px; }
+    .demo-bar .brand-mark { background: #fff; color: var(--ink); }
+    .demo-bar .tag { font-size: 12px; color: #C7CDD8; }
+    .demo-bar a.src { color: #fff; font-size: 13px; font-weight: 500; }
+    .stats[data-loading] .stat-value { color: var(--subtle); }
+    .latest .row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 14px 0; border-bottom: 1px solid var(--border); }
+    .latest .row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .latest .row a { font-weight: 600; color: var(--ink); }
+    .latest .row a .mono { color: var(--accent); margin-right: 6px; }
+    .latest small { color: var(--muted); font-size: 12px; }
+    pre { background: #0F1729; color: #E6EDF3; padding: 16px; border-radius: var(--r); overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.6; margin: 14px 0; }
+    .err { color: var(--danger); }
+    p code { overflow-wrap: anywhere; }
+    .card h2 { margin-bottom: 4px; }
+    @media (max-width: 720px) { .demo-bar .tag { display: none; } }
+  </style>
+</head>
+<body>
+<header class="app-bar demo-bar">
+  <div class="app-bar-inner">
+    <span class="brand"><span class="brand-mark">{{ icon('wrench') }}</span><span>某系學會 · 報修看板</span></span>
+    <span class="tag">外部網站示範（不是 CampusFix 本身）</span>
+    <a class="src" id="api-link" href="{{ url_for('api.index') }}">資料來源：CampusFix API →</a>
+  </div>
+</header>
+<main>
+  <div class="page-header">
+    <div>
+      <h1>校園報修即時看板</h1>
+      <p class="lead">這頁假裝是「另一個網站」，只用瀏覽器 <code>fetch()</code> 讀取 CampusFix 公開 API，沒有存取資料庫。每 15 秒自動更新。</p>
+    </div>
+  </div>
+
+  <section class="stats" id="tiles" data-loading>
+    <div class="stat"><div class="stat-label">全部報修</div><div class="stat-value">…</div></div>
+    <div class="stat"><div class="stat-label">處理中</div><div class="stat-value">…</div></div>
+    <div class="stat"><div class="stat-label">尚未處理</div><div class="stat-value">…</div></div>
+    <div class="stat"><div class="stat-label">結案率</div><div class="stat-value good">…</div></div>
+  </section>
+
+  <section class="card latest">
+    <h2>最新報修</h2>
+    <div id="list" class="muted">載入中…</div>
+  </section>
+
+  <section class="card">
+    <h2>這頁用的程式碼（任何網站都可以複製）</h2>
+<pre id="code"></pre>
+    <p class="muted">也可以在 Google Sheets 輸入 <code id="sheet"></code> 直接匯入成表格。</p>
+  </section>
+</main>
+<script>
+  const API = new URL("{{ url_for('api.index') }}", location.origin).href.replace(/\/$/, "");
+  document.getElementById("code").textContent =
+`const API = "${API}";
+const stats = await fetch(API + "/stats").then(r => r.json());
+const latest = await fetch(API + "/reports?limit=5").then(r => r.json());
+console.log(stats.total, latest.data);`;
+  document.getElementById("sheet").textContent = `=IMPORTDATA("${API}/reports.csv")`;
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const cls = s => "status status-" + String(s).toLowerCase().replace(/ /g, "-");
+
+  async function load() {
+    try {
+      const [stats, latest] = await Promise.all([
+        fetch(API + "/stats").then(r => r.json()),
+        fetch(API + "/reports?limit=5").then(r => r.json()),
+      ]);
+      const tiles = [
+        ["全部報修", stats.total, ""],
+        ["處理中", stats.by_status["In Progress"], ""],
+        ["尚未處理", stats.by_status["Submitted"], ""],
+        ["結案率", Math.round(stats.resolution_rate * 100) + "%", " good"],
+      ];
+      const box = document.getElementById("tiles");
+      box.removeAttribute("data-loading");
+      box.innerHTML = tiles.map(([k, v, c]) =>
+        `<div class="stat"><div class="stat-label">${esc(k)}</div><div class="stat-value${c}">${esc(v)}</div></div>`).join("");
+      document.getElementById("list").innerHTML = latest.data.length ? latest.data.map(r =>
+        `<div class="row"><div><a href="${esc(r.web_url)}"><span class="mono">#${r.id}</span>${esc(r.title)}</a><br>
+         <small>${esc(r.location)} · ${esc(r.category)}</small></div>
+         <span class="${cls(r.status)}">${esc(r.status)}</span></div>`).join("")
+        : "目前沒有報修";
+    } catch (e) {
+      document.getElementById("list").innerHTML = `<p class="err">讀取 API 失敗：${esc(e.message)}</p>`;
+    }
+  }
+  load();
+  setInterval(load, 15000);
+</script>
+</body>
+</html>

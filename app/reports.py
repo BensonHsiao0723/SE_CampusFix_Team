@@ -15,7 +15,7 @@ def search_reports(keyword="", location=""):
     - 兩個條件同時使用時取 AND（CF-10 AC2）
     呼叫前請先 strip()。回傳依送出時間由新到舊排序的報修（CF-7）。
     """
-    sql = "SELECT id, title, location, category, status, created_at FROM reports"
+    sql = "SELECT id, title, location, category, status, created_at, updated_at FROM reports"
     params = []
     # CF-10：每個篩選條件各放一個，最後用 AND 接起來，
     #        所以 keyword 和 location 同時使用時，兩個條件都要符合（AC2）
@@ -63,30 +63,37 @@ def validate_choices(form):
     return errors
 
 
+REPORT_FIELDS = ("title", "location", "category", "description")
+
+
+def validate_report(data):
+    """CF-4 + CF-5 的完整檢查，網頁表單和 REST API（app/api.py）共用。
+
+    回傳 (clean, errors)：clean 是 strip() 後的四個欄位，errors 是 {欄位: 訊息}。
+    """
+    clean = {}
+    errors = {}
+    for field in REPORT_FIELDS:
+        value = data.get(field, "")
+        # API 可能送來數字或 null，非字串一律當成沒填
+        clean[field] = value.strip() if isinstance(value, str) else ""
+        # CF-4：每個空白的欄位都給一個「指出是哪個欄位」的錯誤訊息
+        if not clean[field]:
+            errors[field] = f"{field.capitalize()} is required"
+    # CF-5：location 和 category 必須在固定清單內（用 strip() 後的值檢查，和存進資料庫的值一致）
+    errors.update(validate_choices(clean))
+    return clean, errors
+
+
 @bp.route("/new", methods=["GET", "POST"])
 def new_report():
     errors = {}
     form = {}
     if request.method == "POST":
         form = request.form
-        # CF-4：讀出四個必填欄位，strip() 去掉前後空白（只輸入空白也算沒填）
-        title = form.get("title", "").strip()
-        location = form.get("location", "").strip()
-        category = form.get("category", "").strip()
-        description = form.get("description", "").strip()
-
-        # CF-4：每個空白的欄位都給一個「指出是哪個欄位」的錯誤訊息
-        if not title:
-            errors["title"] = "Title is required"
-        if not location:
-            errors["location"] = "Location is required"
-        if not category:
-            errors["category"] = "Category is required"
-        if not description:
-            errors["description"] = "Description is required"
-
-        # CF-5：location 和 category 必須在固定清單內（用 strip() 後的值檢查，和存進資料庫的值一致）
-        errors.update(validate_choices({"location": location, "category": category}))
+        clean, errors = validate_report(form)
+        title, location = clean["title"], clean["location"]
+        category, description = clean["category"], clean["description"]
 
         # CF-4：沒有任何錯誤才寫進資料庫；有錯就往下走，重新顯示表單和錯誤訊息
         if not errors:

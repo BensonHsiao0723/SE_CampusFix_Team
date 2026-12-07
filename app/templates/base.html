@@ -1,33 +1,45 @@
+{% from '_icons.html' import icon %}
+{%- set ep = request.endpoint or '' -%}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}CampusFix{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  <header>
-    <a class="brand" href="{{ url_for('index') }}">CampusFix</a>
-    <nav>
-      <a href="{{ url_for('reports.list_reports') }}">Reports</a>
-      <a href="{{ url_for('reports.new_report') }}">Report a problem</a>
-      {% if g.user and g.user['role'] == 'staff' %}
-        <a href="{{ url_for('staff.dashboard') }}">Staff</a>
-      {% endif %}
-      {% if g.user %}
-        <span>{{ g.user['username'] }} ({{ g.user['role'] }})</span>
-        <a href="{{ url_for('auth.logout') }}">Log out</a>
-      {% else %}
-        <a href="{{ url_for('auth.login') }}">Log in</a>
-      {% endif %}
-    </nav>
+  <header class="app-bar" id="app-bar">
+    <div class="app-bar-inner">
+      <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">{{ icon('wrench') }}</span><span>CampusFix</span></a>
+      <button class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-nav"
+              onclick="var b=document.getElementById('app-bar');var o=b.classList.toggle('open');this.setAttribute('aria-expanded',o)">{{ icon('menu') }}</button>
+      <nav class="nav" id="site-nav">
+        <a href="{{ url_for('reports.list_reports') }}" {% if ep in ('reports.list_reports', 'reports.detail', 'reports.lookup') %}aria-current="page"{% endif %}>Reports</a>
+        <a href="{{ url_for('reports.new_report') }}" {% if ep == 'reports.new_report' %}aria-current="page"{% endif %}>Report a problem</a>
+        <a href="{{ url_for('api.docs') }}">API</a>
+        {% if g.user and g.user['role'] == 'staff' %}
+          <a href="{{ url_for('staff.dashboard') }}" {% if ep.startswith('staff.') %}aria-current="page"{% endif %}>Staff</a>
+        {% endif %}
+        <span class="nav-divider" aria-hidden="true"></span>
+        {% if g.user %}
+          <span class="user-chip"><span class="avatar" aria-hidden="true">{{ g.user['username'][:1] }}</span><span>{{ g.user['username'] }} ({{ g.user['role'] }})</span></span>
+          <a href="{{ url_for('auth.logout') }}">Log out</a>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}" {% if ep == 'auth.login' %}aria-current="page"{% endif %}>Log in</a>
+        {% endif %}
+      </nav>
+    </div>
   </header>
   <main>
     {% for message in get_flashed_messages() %}
-      <div class="flash">{{ message }}</div>
+      <div class="flash" role="status">{{ icon('bell') }}<span>{{ message }}</span></div>
     {% endfor %}
     {% block content %}{% endblock %}
   </main>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

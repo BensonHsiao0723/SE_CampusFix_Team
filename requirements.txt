@@ -1,2 +1,5 @@
 Flask>=3.0
+# 雲端（Vercel + Neon Postgres）才會用到；本機只用 SQLite 也可以不裝
+psycopg[binary]>=3.2
 pytest>=8.0
+gunicorn>=22.0; sys_platform != "win32"
