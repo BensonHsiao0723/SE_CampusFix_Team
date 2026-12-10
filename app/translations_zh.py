@@ -399,6 +399,21 @@ ZH = {
     "You cannot change your own account here.": "不能在這裡修改你自己的帳號。",
     "Account {name} updated.": "帳號 {name} 已更新。",
 
+    # 寄信設定狀態
+    "Email and reminders": "寄信與提醒設定",
+    "Set up. Emails are sent from {sender}.": "已設定，寄件人是 {sender}。",
+    "Not set up. Verification, password reset and resolved emails are not sent.": "尚未設定，驗證信、重設密碼信和結案通知都不會寄出。",
+    "Daily overdue reminder": "每日逾期提醒",
+    "Set up. Runs every day at 09:00.": "已設定，每天 09:00 執行。",
+    "Not set up (CRON_SECRET is missing).": "尚未設定（缺少 CRON_SECRET）。",
+    "Your email address": "你的 Email",
+    "Send a test email to": "寄測試信到",
+    "Send test email": "寄測試信",
+    "Email is not set up yet: add MAIL_SERVER, MAIL_USERNAME and MAIL_PASSWORD in Vercel, then redeploy.": "還沒設定寄信：請在 Vercel 加上 MAIL_SERVER、MAIL_USERNAME、MAIL_PASSWORD，再重新部署。",
+    "Test email sent to {email}. Check the inbox (and the spam folder).": "測試信已寄到 {email}，請檢查收件匣（和垃圾郵件匣）。",
+    "Gmail rejected the login. Check MAIL_USERNAME and that MAIL_PASSWORD is a 16-character app password, not your normal password.": "Gmail 拒絕登入。請確認 MAIL_USERNAME 正確，而且 MAIL_PASSWORD 是 16 碼的「應用程式密碼」，不是平常登入 Gmail 的密碼。",
+    "Sending failed ({reason}). Check MAIL_SERVER and MAIL_PORT.": "寄送失敗（{reason}），請檢查 MAIL_SERVER 和 MAIL_PORT。",
+
     # ---------------------------------------------------------------- 通知
     "Updates on reports you submitted or handle.": "你送出或負責的報修有新的進度。",
     "Mark all as read": "全部標為已讀",

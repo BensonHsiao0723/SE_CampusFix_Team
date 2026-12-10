@@ -441,3 +441,46 @@ def test_pwa_files(client):
     assert client.get("/static/manifest.webmanifest").status_code == 200
     assert client.get("/offline").status_code == 200
     assert 'rel="manifest"' in client.get("/reports/").get_data(as_text=True)
+
+
+# ---------------------------------------------------------------- 寄信設定狀態與測試信
+
+def test_accounts_page_shows_mail_status_and_test_email(client, app):
+    login(client, "staff1", "staff123")
+    html = client.get("/staff/users").get_data(as_text=True)
+    assert "Email and reminders" in html and "Not set up." in html
+    resp = client.post("/staff/users/test-email", data={"to": "me@example.com"}, follow_redirects=True)
+    assert "Email is not set up yet" in resp.get_data(as_text=True)
+
+
+def test_test_email_reports_gmail_login_failure(client, app, monkeypatch):
+    import smtplib
+
+    class FailingSMTP:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def starttls(self, **k):
+            pass
+
+        def login(self, user, password):
+            assert " " not in password  # 貼上時的空格會被去掉
+            raise smtplib.SMTPAuthenticationError(535, b"bad credentials")
+
+    app.config.update(TESTING=False, MAIL_SERVER="smtp.gmail.com", MAIL_USERNAME="x@gmail.com",
+                      MAIL_PASSWORD="abcd efgh ijkl mnop", CSRF_ENABLED=False)
+    monkeypatch.setattr(smtplib, "SMTP", FailingSMTP)
+    login(client, "staff1", "staff123")
+    resp = client.post("/staff/users/test-email", data={"to": "me@example.com"}, follow_redirects=True)
+    assert "Gmail rejected the login" in resp.get_data(as_text=True)
+
+
+def test_test_email_is_admin_only(client):
+    login(client, "student1", "student123")
+    assert client.post("/staff/users/test-email", data={"to": "me@example.com"}).status_code == 403

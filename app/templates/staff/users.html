@@ -67,4 +67,25 @@
     <button type="submit">{{ _('Create staff account') }}</button>
   </form>
 </div>
+
+{# 寄信設定狀態：確認 Vercel 的 Gmail 環境變數有沒有設好 #}
+<section class="card mail-status" id="mail-test">
+  <h2>{{ _('Email and reminders') }}</h2>
+  <ul class="status-list">
+    <li class="{{ 'ok' if mail_ready else 'missing' }}">
+      <b>{{ _('Email') }}</b>
+      {% if mail_ready %}{{ _('Set up. Emails are sent from {sender}.', sender=mail_user) }}
+      {% else %}{{ _('Not set up. Verification, password reset and resolved emails are not sent.') }}{% endif %}
+    </li>
+    <li class="{{ 'ok' if cron_ready else 'missing' }}">
+      <b>{{ _('Daily overdue reminder') }}</b>
+      {% if cron_ready %}{{ _('Set up. Runs every day at 09:00.') }}{% else %}{{ _('Not set up (CRON_SECRET is missing).') }}{% endif %}
+    </li>
+  </ul>
+  <form class="inline" method="post" action="{{ url_for('staff.test_email') }}">
+    {{ csrf_field() }}
+    <input name="to" type="email" placeholder="{{ _('Your email address') }}" aria-label="{{ _('Send a test email to') }}">
+    <button class="btn-secondary" type="submit">{{ _('Send test email') }}</button>
+  </form>
+</section>
 {% endblock %}

@@ -40,21 +40,35 @@ def send_email(to, subject, body):
     msg["Subject"] = subject
     msg.set_content(body)
     port = int(cfg.get("MAIL_PORT") or 587)
+    user = cfg["MAIL_USERNAME"].strip()
+    # Gmail 顯示的應用程式密碼是「abcd efgh ijkl mnop」，複製時常常連空格一起貼上
+    password = cfg["MAIL_PASSWORD"].replace(" ", "")
+    app.extensions["mail_last_error"] = None
     try:
         if port == 465:
             with smtplib.SMTP_SSL(cfg["MAIL_SERVER"], port, timeout=10,
                                   context=ssl.create_default_context()) as smtp:
-                smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
+                smtp.login(user, password)
                 smtp.send_message(msg)
         else:
             with smtplib.SMTP(cfg["MAIL_SERVER"], port, timeout=10) as smtp:
                 smtp.starttls(context=ssl.create_default_context())
-                smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
+                smtp.login(user, password)
                 smtp.send_message(msg)
         return True
-    except (OSError, smtplib.SMTPException):
+    except smtplib.SMTPAuthenticationError:
+        app.extensions["mail_last_error"] = "auth"
+        log.exception("SMTP login failed for %s", user)
+        return False
+    except (OSError, smtplib.SMTPException) as exc:
+        app.extensions["mail_last_error"] = type(exc).__name__
         log.exception("Sending email to %s failed", to)
         return False
+
+
+def last_error():
+    """最近一次寄信失敗的原因："auth"（帳號或應用程式密碼錯）、其他錯誤名稱，或 None。"""
+    return current_app.extensions.get("mail_last_error")
 
 
 def show_links():

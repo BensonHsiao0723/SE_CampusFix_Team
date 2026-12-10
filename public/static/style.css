@@ -583,3 +583,13 @@ form.manage.is-overdue { border-color: #F3C2BD; box-shadow: inset 4px 0 0 var(--
   .header-actions { width: 100%; }
   .header-actions .btn { flex: 1; }
 }
+
+/* ---------- 帳號管理頁：寄信設定狀態 ---------- */
+.mail-status { margin-top: 20px; }
+.mail-status h2 { margin-bottom: 12px; }
+.status-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.status-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 10px 12px; border-radius: var(--r); }
+.status-list li.ok { background: var(--st-res-bg); color: var(--st-res-fg); }
+.status-list li.missing { background: var(--st-prog-bg); color: var(--st-prog-fg); }
+.status-list b { min-width: 9em; }
+.mail-status form.inline input { max-width: 320px; }

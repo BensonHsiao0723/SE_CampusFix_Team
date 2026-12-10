@@ -421,7 +421,11 @@ def users():
         sql += " WHERE username LIKE ? OR email LIKE ?"
         params = [f"%{q}%", f"%{q}%"]
     rows = db.execute(sql + " ORDER BY role DESC, username", params).fetchall()
-    return render_template("staff/users.html", users=rows, form=form, errors=errors, q=q)
+    from .mail import mail_configured
+    return render_template("staff/users.html", users=rows, form=form, errors=errors, q=q,
+                           mail_ready=mail_configured(),
+                           mail_user=current_app.config.get("MAIL_USERNAME", ""),
+                           cron_ready=bool(current_app.config.get("CRON_SECRET")))
 
 
 @bp.route("/users/<int:user_id>", methods=["POST"])
@@ -451,6 +455,26 @@ def update_user(user_id):
     db.commit()
     flash(_("Account {name} updated.", name=user["username"]))
     return redirect(url_for("staff.users"))
+
+
+@bp.route("/users/test-email", methods=["POST"])
+@admin_required
+def test_email():
+    """管理者寄一封測試信，確認 Vercel 上的 Gmail 設定是否正確。"""
+    from .mail import last_error, mail_configured
+    to = request.form.get("to", "").strip()
+    if not EMAIL_RE.match(to):
+        flash(_("Please enter a valid email address"))
+    elif not mail_configured():
+        flash(_("Email is not set up yet: add MAIL_SERVER, MAIL_USERNAME and MAIL_PASSWORD in Vercel, then redeploy."))
+    elif send_email(to, "CampusFix test email",
+                    "This is a test email from CampusFix.\n\nIf you can read this, email is set up correctly.\n"):
+        flash(_("Test email sent to {email}. Check the inbox (and the spam folder).", email=to))
+    elif last_error() == "auth":
+        flash(_("Gmail rejected the login. Check MAIL_USERNAME and that MAIL_PASSWORD is a 16-character app password, not your normal password."))
+    else:
+        flash(_("Sending failed ({reason}). Check MAIL_SERVER and MAIL_PORT.", reason=last_error() or "unknown"))
+    return redirect(url_for("staff.users") + "#mail-test")
 
 
 # ---------------------------------------------------------------- 逾期提醒（Vercel Cron 每天呼叫）
