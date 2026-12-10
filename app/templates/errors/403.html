@@ -1,26 +1,25 @@
 {% extends 'base.html' %}
-{% block title %}Access denied – CampusFix{% endblock %}
+{% block title %}{{ _('Access denied') }} – CampusFix{% endblock %}
 {% block content %}
 <div class="error-page">
-  <div class="code-row"><span class="icon-tile danger">{{ icon('shield-x') }}</span><span class="code">Error 403</span></div>
-  <h1>Access denied</h1>
+  <div class="code-row"><span class="icon-tile danger">{{ icon('shield-x') }}</span><span class="code">{{ _('Error 403') }}</span></div>
+  <h1>{{ _('Access denied') }}</h1>
   <p class="body">
-    This page is only available to <strong>staff</strong>.
+    {{ _m('This page is only available to <strong>staff</strong>.') }}
     {% if g.user %}
-      You are signed in as <strong>{{ g.user['username'] }}</strong> ({{ g.user['role'] }}),
-      which cannot manage reports.
+      {{ _m('You are signed in as <strong>{name}</strong> ({role}), which cannot open this page.', name=g.user['username'], role=_(g.user['role'])) }}
     {% else %}
-      You are not signed in.
+      {{ _('You are not signed in.') }}
     {% endif %}
   </p>
 
   <p class="actions">
     {% if g.user %}
-      <a class="btn" href="{{ url_for('auth.logout') }}">Log out</a> <span>and sign in with a staff account, or</span>
+      <a class="btn" href="{{ url_for('auth.logout') }}">{{ _('Log out') }}</a> <span>{{ _('and sign in with a staff account, or') }}</span>
     {% else %}
-      <a class="btn" href="{{ url_for('auth.login') }}">Log in</a> <span>with a staff account, or</span>
+      <a class="btn" href="{{ url_for('auth.login') }}">{{ _('Log in') }}</a> <span>{{ _('with a staff account, or') }}</span>
     {% endif %}
-    <a class="btn btn-secondary" href="{{ url_for('reports.list_reports') }}">&larr; go back to the report list</a>
+    <a class="btn btn-secondary" href="{{ url_for('reports.list_reports') }}">&larr; {{ _('go back to the report list') }}</a>
   </p>
 </div>
 {% endblock %}

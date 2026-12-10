@@ -1,48 +1,92 @@
 {% from '_icons.html' import icon %}
 {%- set ep = request.endpoint or '' -%}
+{%- set is_staff = g.user and g.user['role'] == 'staff' -%}
 <!doctype html>
-<html lang="en">
+<html lang="{{ 'zh-Hant' if current_lang() == 'zh' else 'en' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}CampusFix{% endblock %}</title>
+  <meta name="description" content="{{ _('Report broken facilities on campus and follow the repair until it is fixed.') }}">
+  <meta name="theme-color" content="#2350D2">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <link rel="icon" href="{{ url_for('static', filename='icons/icon.svg') }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+  <a class="skip-link" href="#main">{{ _('Skip to content') }}</a>
   <header class="app-bar" id="app-bar">
     <div class="app-bar-inner">
       <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">{{ icon('wrench') }}</span><span>CampusFix</span></a>
-      <button class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-nav"
-              onclick="var b=document.getElementById('app-bar');var o=b.classList.toggle('open');this.setAttribute('aria-expanded',o)">{{ icon('menu') }}</button>
-      <nav class="nav" id="site-nav">
-        <a href="{{ url_for('reports.list_reports') }}" {% if ep in ('reports.list_reports', 'reports.detail', 'reports.lookup') %}aria-current="page"{% endif %}>Reports</a>
-        <a href="{{ url_for('reports.new_report') }}" {% if ep == 'reports.new_report' %}aria-current="page"{% endif %}>Report a problem</a>
+      <div class="bar-actions">
         {% if g.user %}
-          <a href="{{ url_for('reports.my_reports') }}" {% if ep == 'reports.my_reports' %}aria-current="page"{% endif %}>My reports</a>
+        <a class="bell" href="{{ url_for('notifications.inbox') }}" aria-label="{{ _('Notifications') }}"{% if ep.startswith('notifications.') %} aria-current="page"{% endif %}>
+          {{ icon('bell') }}{% if unread_notifications %}<span class="bell-count">{{ unread_notifications if unread_notifications < 100 else '99+' }}</span>{% endif %}
+        </a>
         {% endif %}
-        {% if g.user and g.user['role'] == 'staff' %}
-          <a href="{{ url_for('staff.dashboard') }}" {% if ep.startswith('staff.') %}aria-current="page"{% endif %}>Staff</a>
+        <button class="menu-toggle" type="button" aria-label="{{ _('Menu') }}" aria-expanded="false" aria-controls="site-nav"
+                onclick="var b=document.getElementById('app-bar');var o=b.classList.toggle('open');this.setAttribute('aria-expanded',o)">{{ icon('menu') }}</button>
+      </div>
+      <nav class="nav" id="site-nav">
+        <a href="{{ url_for('reports.list_reports') }}" {% if ep in ('reports.list_reports', 'reports.detail', 'reports.lookup') %}aria-current="page"{% endif %}>{{ _('Reports') }}</a>
+        <a href="{{ url_for('reports.new_report') }}" {% if ep == 'reports.new_report' %}aria-current="page"{% endif %}>{{ _('Report a problem') }}</a>
+        {% if g.user %}
+          <a href="{{ url_for('reports.my_reports') }}" {% if ep == 'reports.my_reports' %}aria-current="page"{% endif %}>{{ _('My reports') }}</a>
+        {% endif %}
+        {% if is_staff %}
+          <a href="{{ url_for('staff.dashboard') }}" {% if ep == 'staff.dashboard' %}aria-current="page"{% endif %}>{{ _('Staff') }}</a>
+          <a href="{{ url_for('staff.analytics') }}" {% if ep == 'staff.analytics' %}aria-current="page"{% endif %}>{{ _('Analytics') }}</a>
         {% endif %}
         <span class="nav-divider" aria-hidden="true"></span>
         {% if g.user %}
-          <span class="user-chip"><span class="avatar" aria-hidden="true">{{ g.user['username'][:1] }}</span><span>{{ g.user['username'] }} ({{ g.user['role'] }})</span></span>
-          <a href="{{ url_for('auth.logout') }}">Log out</a>
+          <span class="user-chip"><span class="avatar" aria-hidden="true">{{ g.user['username'][:1] }}</span><span>{{ g.user['username'] }} ({{ _(g.user['role']) }})</span></span>
+          <a href="{{ url_for('auth.logout') }}">{{ _('Log out') }}</a>
         {% else %}
-          <a href="{{ url_for('auth.login') }}" {% if ep == 'auth.login' %}aria-current="page"{% endif %}>Log in</a>
-          <a href="{{ url_for('auth.register') }}" {% if ep == 'auth.register' %}aria-current="page"{% endif %}>Sign up</a>
+          <a href="{{ url_for('auth.login') }}" {% if ep == 'auth.login' %}aria-current="page"{% endif %}>{{ _('Log in') }}</a>
+          <a href="{{ url_for('auth.register') }}" {% if ep == 'auth.register' %}aria-current="page"{% endif %}>{{ _('Sign up') }}</a>
+        {% endif %}
+        {% if current_lang() == 'zh' %}
+          <a class="lang-switch" href="{{ url_for('notifications.switch_language', code='en', next=request.full_path) }}" lang="en" hreflang="en">EN</a>
+        {% else %}
+          <a class="lang-switch" href="{{ url_for('notifications.switch_language', code='zh', next=request.full_path) }}" lang="zh-Hant" hreflang="zh-Hant">中文</a>
         {% endif %}
       </nav>
     </div>
   </header>
-  <main>
+  <main id="main">
     {% for message in get_flashed_messages() %}
       <div class="flash" role="status">{{ icon('bell') }}<span>{{ message }}</span></div>
     {% endfor %}
     {% block content %}{% endblock %}
   </main>
+  <footer class="site-footer">
+    <div>
+      <b>CampusFix</b>
+      <span>{{ _('NTPU Software Engineering final project') }}</span>
+    </div>
+    <div class="footer-links">
+      {% if is_staff %}
+        <a href="{{ url_for('staff.qr_codes') }}">{{ _('QR codes') }}</a>
+        {% if g.user['is_admin'] %}<a href="{{ url_for('staff.users') }}">{{ _('Accounts') }}</a>{% endif %}
+      {% endif %}
+      <button type="button" class="link-button" id="install-app" hidden>{{ _('Install app') }}</button>
+    </div>
+  </footer>
+  <script>
+    // PWA：註冊 service worker（可以加到手機桌面，離線時顯示提示頁）
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
+    }
+    (function () {
+      var prompt = null, btn = document.getElementById("install-app");
+      window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); prompt = e; btn.hidden = false; });
+      btn.addEventListener("click", function () { if (prompt) { prompt.prompt(); prompt = null; btn.hidden = true; } });
+    })();
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

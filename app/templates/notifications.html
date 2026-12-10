@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('Notifications') }} – CampusFix{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ _('Notifications') }}</h1>
+    <p class="lead">{{ _('Updates on reports you submitted or handle.') }}</p>
+  </div>
+  {% if notifications %}
+  <form method="post" action="{{ url_for('notifications.mark_read') }}">
+    {{ csrf_field() }}
+    <button class="btn-secondary" type="submit">{{ _('Mark all as read') }}</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if notifications %}
+<ul class="notif-list">
+  {% for n in notifications %}
+  <li class="{{ 'unread' if not n['is_read'] else '' }}">
+    <a href="{{ url_for('notifications.open_notification', notification_id=n['id']) }}">
+      <span class="notif-dot" aria-hidden="true"></span>
+      <span class="notif-text">
+        {% set title = '#' ~ n['report_id'] ~ ' ' ~ (n['title'] or '') %}
+        {% if n['kind'] == 'status' %}{{ _m('<b>{title}</b> is now {status}', title=title, status=_(n['status'])) }}
+        {% elif n['kind'] == 'comment' %}{{ _m('New message on <b>{title}</b>', title=title) }}
+        {% elif n['kind'] == 'assigned' %}{{ _m('<b>{title}</b> was assigned to you', title=title) }}
+        {% elif n['kind'] == 'reopened' %}{{ _m('<b>{title}</b> was reopened by the reporter', title=title) }}
+        {% elif n['kind'] == 'rated' %}{{ _m('The reporter rated <b>{title}</b>', title=title) }}
+        {% elif n['kind'] == 'new' %}{{ _m('New report: <b>{title}</b>', title=title) }}
+        {% elif n['kind'] == 'overdue' %}{{ _m('<b>{title}</b> is overdue', title=title) }}
+        {% endif %}
+        <time class="mono">{{ n['created_at'] }}</time>
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="empty-state"><p class="empty">{{ _('No notifications yet.') }}</p></div>
+{% endif %}
+{% endblock %}

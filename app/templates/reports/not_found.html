@@ -1,20 +1,20 @@
 {% extends 'base.html' %}
-{% block title %}Report not found – CampusFix{% endblock %}
+{% block title %}{{ _('Report not found') }} – CampusFix{% endblock %}
 {% block content %}
 <div class="error-page">
-  <div class="code-row"><span class="icon-tile">{{ icon('file-search') }}</span><span class="code">Error 404</span></div>
-  <h1>Report not found</h1>
+  <div class="code-row"><span class="icon-tile">{{ icon('file-search') }}</span><span class="code">{{ _('Error 404') }}</span></div>
+  <h1>{{ _('Report not found') }}</h1>
   <p class="body">
-    There is no report with ID <strong>{{ report_id }}</strong>.
-    Please check the ID and try again. Report IDs are whole numbers, e.g. 12.
+    {{ _m('There is no report with ID <strong>{id}</strong>.', id=report_id) }}
+    {{ _('Please check the ID and try again. Report IDs are whole numbers, e.g. 12.') }}
   </p>
 
   <form class="inline" method="get" action="{{ url_for('reports.lookup') }}">
-    <label for="id" class="sr-only">Open report by ID</label>
-    <span class="input-icon">{{ icon('hash') }}<input id="id" name="id" inputmode="numeric" placeholder="Open report by ID"></span>
-    <button class="btn-secondary" type="submit">Open</button>
+    <label for="id" class="sr-only">{{ _('Open report by ID') }}</label>
+    <span class="input-icon">{{ icon('hash') }}<input id="id" name="id" inputmode="numeric" placeholder="{{ _('Open report by ID') }}"></span>
+    <button class="btn-secondary" type="submit">{{ _('Open') }}</button>
   </form>
 
-  <p class="actions"><a class="btn" href="{{ url_for('reports.list_reports') }}">&larr; Back to reports</a></p>
+  <p class="actions"><a class="btn" href="{{ url_for('reports.list_reports') }}">&larr; {{ _('Back to reports') }}</a></p>
 </div>
 {% endblock %}

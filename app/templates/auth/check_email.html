@@ -1,13 +1,12 @@
 {% extends 'base.html' %}
-{% block title %}Check your email – CampusFix{% endblock %}
+{% block title %}{{ _('Check your email') }} – CampusFix{% endblock %}
 {% block content %}
 <div class="center">
   <div class="card auth-card">
     <div class="icon-tile">{{ icon('mail') }}</div>
-    <h1>Check your email</h1>
+    <h1>{{ _('Check your email') }}</h1>
     {% if purpose == 'verify' %}
-      <p class="lead">Your account was created. We sent a verification link to <strong>{{ email }}</strong>.
-        Click it to activate your account, then log in. The link is valid for 2 days.</p>
+      <p class="lead">{{ _m('Your account was created. We sent a verification link to <strong>{email}</strong>. Click it to activate your account, then log in. The link is valid for 2 days.', email=email) }}</p>
     {% else %}
       <p class="lead">{{ message }}</p>
     {% endif %}
@@ -15,15 +14,15 @@
     {% if demo_link %}
     {# 只有沒設定 SMTP、而且 MAIL_SHOW_LINKS 開啟時（本機開發）才會出現 #}
     <div class="demo-mail">
-      <p class="label-caps">Demo mode: email is not configured</p>
-      <p>The email was not actually sent. Open the link here instead:</p>
-      <a class="btn" href="{{ demo_link }}">{{ 'Choose a new password' if purpose == 'reset' else 'Verify my email' }}</a>
+      <p class="label-caps">{{ _('Demo mode: email is not configured') }}</p>
+      <p>{{ _('The email was not actually sent. Open the link here instead:') }}</p>
+      <a class="btn" href="{{ demo_link }}">{{ _('Choose a new password') if purpose == 'reset' else _('Verify my email') }}</a>
     </div>
     {% endif %}
 
-    <p class="note">{{ icon('info') }}<span>Did not get it? Check your spam folder. You can ask for a new link from the
-      {% if purpose == 'reset' %}<a href="{{ url_for('auth.forgot_password') }}">forgot password</a>{% else %}<a href="{{ url_for('auth.login') }}">log in</a>{% endif %} page.</span></p>
-    <p class="auth-switch"><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
+    <p class="note">{{ icon('info') }}<span>{{ _('Did not get it? Check your spam folder.') }}
+      {% if purpose == 'reset' %}<a href="{{ url_for('auth.forgot_password') }}">{{ _('Ask for a new link') }}</a>{% else %}<a href="{{ url_for('auth.login') }}">{{ _('Log in to get a new link') }}</a>{% endif %}</span></p>
+    <p class="auth-switch"><a href="{{ url_for('auth.login') }}">{{ _('Back to log in') }}</a></p>
   </div>
 </div>
 {% endblock %}

@@ -1,51 +1,99 @@
 {% extends 'base.html' %}
-{% block title %}Staff – CampusFix{% endblock %}
+{% from '_macros.html' import option, status_badge, priority_badge, pager %}
+{% block title %}{{ _('Staff') }} – CampusFix{% endblock %}
 {% block content %}
+{%- set here = request.full_path -%}
 <div class="page-header">
   <div>
-    <h1>Staff: manage reports</h1>
-    <p class="lead">Change a report's status. A resolution note is required when marking it Resolved.</p>
+    <h1>{{ _('Staff: manage reports') }}</h1>
+    <p class="lead">{{ _('Filter, prioritise and update reports. A resolution note is required when marking a report Resolved.') }}</p>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-secondary" href="{{ url_for('staff.export_csv', **args) }}">{{ _('Export CSV') }}</a>
+    <a class="btn btn-secondary" href="{{ url_for('staff.analytics') }}">{{ _('Analytics') }}</a>
   </div>
 </div>
 
-{% if reports %}
-<div class="summary" aria-label="Reports by status">
-  <span class="pill dark">All <b>{{ reports|length }}</b></span>
-  {% for s in statuses %}
-    <span class="pill">{{ s }} <b>{{ reports|selectattr('status', 'equalto', s)|list|length }}</b></span>
-  {% endfor %}
+{# 快速篩選：點一下只看那一類 #}
+<div class="summary" aria-label="{{ _('Quick filters') }}">
+  <a class="pill{% if not args %} dark{% endif %}" href="{{ url_for('staff.dashboard') }}">{{ _('All') }} <b>{{ summary.all }}</b></a>
+  <a class="pill{% if f.status == 'open' and not f.overdue and not f.assignee %} dark{% endif %}" href="{{ url_for('staff.dashboard', status='open') }}">{{ _('Open reports') }} <b>{{ summary.open }}</b></a>
+  <a class="pill pill-danger{% if f.overdue %} dark{% endif %}" href="{{ url_for('staff.dashboard', status='open', overdue=1) }}">{{ _('Overdue') }} <b>{{ summary.overdue }}</b></a>
+  <a class="pill{% if f.assignee == 'none' %} dark{% endif %}" href="{{ url_for('staff.dashboard', status='open', assignee='none') }}">{{ _('Unassigned') }} <b>{{ summary.unassigned }}</b></a>
+  <a class="pill{% if f.assignee == 'me' %} dark{% endif %}" href="{{ url_for('staff.dashboard', status='open', assignee='me') }}">{{ _('Assigned to me') }} <b>{{ summary.mine }}</b></a>
 </div>
-{% endif %}
+
+<form class="card filter-bar" method="get">
+  <span class="input-icon">{{ icon('search') }}<input name="q" value="{{ f.q }}" placeholder="{{ _('Search title, description or room') }}" aria-label="{{ _('Keyword') }}"></span>
+  <select name="status" aria-label="{{ _('Status') }}">
+    {{ option('', label=_('All statuses')) }}
+    {{ option('open', f.status == 'open', label=_('Open (not resolved)')) }}
+    {% for s in statuses %}{{ option(s, f.status == s) }}{% endfor %}
+  </select>
+  <select name="priority" aria-label="{{ _('Priority') }}">
+    {{ option('', label=_('All priorities')) }}
+    {% for p in priorities %}{{ option(p, f.priority == p) }}{% endfor %}
+  </select>
+  <select name="location" aria-label="{{ _('Location') }}">
+    {{ option('', label=_('All locations')) }}
+    {% for loc in locations %}{{ option(loc, f.location == loc) }}{% endfor %}
+  </select>
+  <select name="category" aria-label="{{ _('Category') }}">
+    {{ option('', label=_('All categories')) }}
+    {% for c in categories %}{{ option(c, f.category == c) }}{% endfor %}
+  </select>
+  <select name="sort" aria-label="{{ _('Sort') }}">
+    {% for key, label in sorts.items() %}{{ option(key, f.sort == key, label=_(label)) }}{% endfor %}
+  </select>
+  {% if f.assignee %}<input type="hidden" name="assignee" value="{{ f.assignee }}">{% endif %}
+  {% if f.overdue %}<input type="hidden" name="overdue" value="1">{% endif %}
+  <button type="submit">{{ _('Apply') }}</button>
+  {% if args %}<a class="small-link" href="{{ url_for('staff.dashboard') }}">{{ _('Clear filters') }}</a>{% endif %}
+</form>
+
+<p class="result-count">{{ _('{n} report(s)', n=total) }} · {{ _('Deadlines: Urgent {u} day, Normal {n} days, Low {l} days', u=sla_days['Urgent'], n=sla_days['Normal'], l=sla_days['Low']) }}</p>
 
 {# CF-13：每筆報修一個表單，POST 到 staff.update_status；只有 staff 進得來這頁 #}
-{% for r in reports %}
-  <form class="card manage" method="post" action="{{ url_for('staff.update_status', report_id=r['id']) }}">
+{% for item in items %}
+  {%- set r = item.r -%}
+  <form class="card manage{% if item.overdue %} is-overdue{% endif %}" method="post" action="{{ url_for('staff.update_status', report_id=r['id']) }}">
+    {{ csrf_field() }}
+    <input type="hidden" name="next" value="{{ here }}">
     <div class="manage-info">
       <div class="top">
         <a href="{{ url_for('reports.detail', report_id=r['id']) }}">#{{ r['id'] }}</a>
-        <span class="status status-{{ r['status']|lower|replace(' ', '-') }}" data-field="status-{{ r['id'] }}">{{ r['status'] }}</span>
+        {{ status_badge(r['status'], 'status-' ~ r['id']) }}
+        {{ priority_badge(r['priority']) }}
+        {% if item.overdue %}<span class="overdue-tag">{{ _('Overdue') }}</span>{% endif %}
+        {% if r['votes'] %}<span class="votes">+{{ r['votes'] }}</span>{% endif %}
       </div>
-      <h2>{{ r['title'] }}</h2>
-      <p class="meta-line">{{ r['location'] }} · current status: {{ r['status'] }} · last updated <span class="mono">{{ r['updated_at'] }}</span></p>
+      <h2><a href="{{ url_for('reports.detail', report_id=r['id']) }}">{{ r['title'] }}</a></h2>
+      <p class="meta-line">{{ _(r['location']) }}{% if r['room'] %} · {{ r['room'] }}{% endif %} · {{ _(r['category']) }}
+        · {{ _('current status: {status}', status=_(r['status'])) }}
+        · {{ _('last updated') }} <span class="mono">{{ r['updated_at'] }}</span></p>
+      <p class="meta-line">{{ _('Assigned to') }}: <b>{{ r['assignee_name'] or _('Nobody yet') }}</b>
+        {% if r['status'] != 'Resolved' and item.due %} · {{ _('Due') }} <span class="mono">{{ item.due.strftime('%Y-%m-%d %H:%M') }}</span>{% endif %}</p>
     </div>
 
     <div class="manage-controls">
       <div class="field">
-        <label for="status-{{ r['id'] }}">New status</label>
+        <label for="status-{{ r['id'] }}">{{ _('New status') }}</label>
         <select id="status-{{ r['id'] }}" name="status">
-          {% for s in statuses %}
-            <option {% if r['status'] == s %}selected{% endif %}>{{ s }}</option>
-          {% endfor %}
+          {% for s in statuses %}{{ option(s, r['status'] == s) }}{% endfor %}
         </select>
       </div>
       <div class="field">
-        <label for="note-{{ r['id'] }}">Resolution note <span class="hint">(required when Resolved)</span></label>
+        <label for="note-{{ r['id'] }}">{{ _('Resolution note') }} <span class="hint">({{ _('required when Resolved') }})</span></label>
         <textarea id="note-{{ r['id'] }}" name="resolution_note" rows="2">{{ r['resolution_note'] or '' }}</textarea>
       </div>
-      <button type="submit">Update</button>
+      <div class="manage-buttons">
+        <button type="submit">{{ _('Update') }}</button>
+        <a class="btn btn-secondary" href="{{ url_for('reports.detail', report_id=r['id']) }}">{{ _('Open') }}</a>
+      </div>
     </div>
   </form>
 {% else %}
-  <div class="empty-state"><p class="empty">No reports to manage.</p></div>
+  <div class="empty-state"><p class="empty">{{ _('No reports match these filters.') if args else _('No reports to manage.') }}</p></div>
 {% endfor %}
+{{ pager('staff.dashboard', page, pages, args) }}
 {% endblock %}

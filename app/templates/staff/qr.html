@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import option %}
+{% block title %}{{ _('QR codes') }} – CampusFix{% endblock %}
+{% block content %}
+<div class="page-header no-print">
+  <div>
+    <h1>{{ _('QR codes for reporting') }}</h1>
+    <p class="lead">{{ _('Print these and stick them in classrooms or on equipment. Scanning one opens the report form with the location already filled in.') }}</p>
+  </div>
+  <button type="button" onclick="window.print()">{{ _('Print') }}</button>
+</div>
+
+<form class="card filter-bar qr-form no-print" method="get">
+  <div class="field">
+    <label for="qr-location">{{ _('Location') }}</label>
+    <select id="qr-location" name="location">
+      {{ option('', label=_('All locations')) }}
+      {% for loc in locations %}{{ option(loc, location == loc) }}{% endfor %}
+    </select>
+  </div>
+  <div class="field grow">
+    <label for="qr-rooms">{{ _('Rooms (one per line, optional)') }}</label>
+    <textarea id="qr-rooms" name="rooms" rows="3" placeholder="{{ _('e.g.') }}&#10;3F Room 301&#10;3F Room 302">{{ rooms }}</textarea>
+  </div>
+  <button type="submit">{{ _('Make QR codes') }}</button>
+</form>
+
+<div class="qr-grid">
+  {% for t in targets %}
+  <figure class="qr-card">
+    <div class="qr-brand"><span class="brand-mark">{{ icon('wrench') }}</span> CampusFix</div>
+    <div class="qr-code">{{ t.svg }}</div>
+    <figcaption>
+      <b>{{ _('Something broken here?') }}</b>
+      <span>{{ _('Scan to report it') }}</span>
+      <span class="qr-place">{{ _(t.location) }}{% if t.room %} · {{ t.room }}{% endif %}</span>
+    </figcaption>
+  </figure>
+  {% endfor %}
+</div>
+{% endblock %}

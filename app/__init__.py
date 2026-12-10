@@ -50,6 +50,9 @@ def create_app(test_config=None):
         SHOW_DEMO_ACCOUNTS=_env_flag("SHOW_DEMO_ACCOUNTS", default=True),
         # 上傳照片的請求大小上限（Vercel 本身限制 4.5 MB；瀏覽器會先把照片縮小再上傳）
         MAX_CONTENT_LENGTH=10 * 1024 * 1024,
+        # Vercel Cron 呼叫 /tasks/sla-reminder 時帶的密鑰（在 Vercel 設定環境變數 CRON_SECRET）
+        CRON_SECRET=os.environ.get("CRON_SECRET", ""),
+        PROJECT_ROOT=PROJECT_ROOT,
     )
     if test_config is not None:
         # 測試一律用暫存的 SQLite，不會連到雲端資料庫
@@ -66,12 +69,16 @@ def create_app(test_config=None):
         from werkzeug.middleware.proxy_fix import ProxyFix
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
-    from . import auth, db, reports, staff
+    from . import auth, db, i18n, notifications, reports, security, staff
 
     db.init_app(app)
+    i18n.init_app(app)       # 先決定語言，後面的錯誤頁才會用對的語言
+    security.init_app(app)   # CSRF、安全標頭、cookie 設定
     app.register_blueprint(auth.bp)
     app.register_blueprint(reports.bp)
     app.register_blueprint(staff.bp)
+    app.register_blueprint(staff.cron_bp)
+    app.register_blueprint(notifications.bp)
 
     # 第一次啟動（例如剛部署到雲端）資料庫還是空的時候，自動建立並放入 Demo 資料
     if not app.config.get("TESTING"):
@@ -93,10 +100,16 @@ def create_app(test_config=None):
         """
         return render_template("errors/403.html"), 403
 
+    @app.errorhandler(400)
+    def bad_request(error):
+        """表單過期（CSRF token 不符）或送出的資料不正確。"""
+        return render_template("errors/400.html", message=getattr(error, "description", "")), 400
+
     @app.errorhandler(413)
     def too_large(error):
         """上傳的照片太大（超過 MAX_CONTENT_LENGTH）時，顯示說明而不是預設的錯誤頁。"""
-        flash("The photos are too large. Please choose smaller photos (up to 3 photos, 3 MB each).")
+        from .i18n import gettext as _
+        flash(_("The photos are too large. Please choose smaller photos (up to 3 photos, 3 MB each)."))
         return redirect(url_for("reports.new_report"))
 
     @app.errorhandler(404)

@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import status_badge, priority_badge %}
+{% block title %}{{ _('Analytics') }} – CampusFix{% endblock %}
+{% macro barlist(rows, translate=True) -%}
+<ul class="barlist" role="list">
+  {% for b in rows %}
+  <li title="{{ _(b.label) if translate else b.label }}: {{ b.value }}">
+    <span class="bar-label">{{ _(b.label) if translate else b.label }}</span>
+    <span class="bar-track"><span class="bar-fill" style="width: {{ b.pct }}%"></span></span>
+    <span class="bar-value">{{ b.value }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ _('Analytics') }}</h1>
+    <p class="lead">{{ _('How many problems are reported, where, and how fast they are fixed.') }}</p>
+  </div>
+  <a class="btn btn-secondary" href="{{ url_for('staff.export_csv') }}">{{ _('Export CSV') }}</a>
+</div>
+
+<section class="kpis" aria-label="{{ _('Key figures') }}">
+  <div class="kpi"><span>{{ _('Total reports') }}</span><b>{{ kpis.total }}</b><small>{{ _('{n} in the last 30 days', n=kpis.last30) }}</small></div>
+  <div class="kpi"><span>{{ _('Open reports') }}</span><b>{{ kpis.open }}</b><small>{{ _('Resolution rate {n}%', n=kpis.rate) }}</small></div>
+  <div class="kpi{% if kpis.overdue %} kpi-alert{% endif %}"><span>{{ _('Overdue') }}</span><b>{{ kpis.overdue }}</b><small><a href="{{ url_for('staff.dashboard', status='open', overdue=1) }}">{{ _('See overdue reports') }}</a></small></div>
+  <div class="kpi"><span>{{ _('Average time to fix') }}</span><b>{% if kpis.avg_days is not none %}{{ kpis.avg_days }}<em>{{ _('days') }}</em>{% else %}–{% endif %}</b><small>{{ _('from submitted to resolved') }}</small></div>
+  <div class="kpi"><span>{{ _('Satisfaction') }}</span><b>{% if kpis.avg_rating is not none %}{{ kpis.avg_rating }}<em>/ 5</em>{% else %}–{% endif %}</b><small>{{ _('{n} rating(s)', n=kpis.ratings) }}</small></div>
+</section>
+
+<section class="card chart-card">
+  <div class="chart-head">
+    <h2>{{ _('Reports per month') }}</h2>
+    <ul class="legend">
+      <li><span class="swatch s1"></span>{{ _('Submitted') }}</li>
+      <li><span class="swatch s2"></span>{{ _('Resolved') }}</li>
+    </ul>
+  </div>
+  <div class="columns-chart" role="img" aria-label="{{ _('Reports submitted and resolved in the last 6 months') }}">
+    {% for m in trend %}
+    <div class="col-group" title="{{ m.month }} · {{ _('Submitted') }} {{ m.submitted }} · {{ _('Resolved') }} {{ m.resolved }}">
+      <div class="col-bars">
+        <span class="col s1" style="height: {{ m.s_pct }}%"><i>{{ m.submitted or '' }}</i></span>
+        <span class="col s2" style="height: {{ m.r_pct }}%"><i>{{ m.resolved or '' }}</i></span>
+      </div>
+      <span class="col-label">{{ m.month[5:] }}/{{ m.month[2:4] }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <details class="table-view"><summary>{{ _('Show as table') }}</summary>
+    <table><thead><tr><th>{{ _('Month') }}</th><th>{{ _('Submitted') }}</th><th>{{ _('Resolved') }}</th></tr></thead>
+    <tbody>{% for m in trend %}<tr><td>{{ m.month }}</td><td>{{ m.submitted }}</td><td>{{ m.resolved }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+</section>
+
+<div class="chart-grid">
+  <section class="card chart-card"><h2>{{ _('By category') }}</h2>{{ barlist(by_category) }}</section>
+  <section class="card chart-card"><h2>{{ _('By location') }}</h2>{{ barlist(by_location) }}</section>
+  <section class="card chart-card"><h2>{{ _('By status') }}</h2>{{ barlist(by_status) }}</section>
+  <section class="card chart-card"><h2>{{ _('Open reports by priority') }}</h2>{{ barlist(open_by_priority) }}</section>
+</div>
+
+<section class="card">
+  <h2>{{ _('Open problems affecting the most people') }}</h2>
+  {% if top_votes %}
+  <ol class="top-list">
+    {% for r in top_votes %}
+    <li><a href="{{ url_for('reports.detail', report_id=r['id']) }}">#{{ r['id'] }} {{ r['title'] }}</a>
+      <span class="muted">{{ _(r['location']) }}</span> {{ status_badge(r['status']) }} <span class="votes">+{{ r['votes'] }}</span></li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="empty">{{ _('No one has pressed "Me too" on an open report yet.') }}</p>
+  {% endif %}
+</section>
+{% endblock %}

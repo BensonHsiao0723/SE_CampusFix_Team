@@ -1,0 +1,22 @@
+# 每次 push 或開 Pull Request 時，GitHub 會自動跑全部的自動化測試。
+# 測試沒過，PR 頁面會顯示紅色叉叉；可以在 GitHub 的 branch protection 設定成「測試通過才能合併」。
+name: Tests
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run tests
+        run: pytest -q

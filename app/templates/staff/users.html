@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('Accounts') }} – CampusFix{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ _('Accounts') }}</h1>
+    <p class="lead">{{ _('Create staff accounts, change roles and disable accounts. Only administrators can open this page.') }}</p>
+  </div>
+</div>
+
+<div class="admin-grid">
+  <section class="card">
+    <form class="inline" method="get">
+      <span class="input-icon">{{ icon('search') }}<input name="q" value="{{ q }}" placeholder="{{ _('Search username or email') }}" aria-label="{{ _('Search') }}"></span>
+      <button class="btn-secondary" type="submit">{{ _('Search') }}</button>
+    </form>
+    <div class="table-wrap plain">
+    <table class="users-table">
+      <thead><tr><th>{{ _('Username') }}</th><th>{{ _('Role') }}</th><th>{{ _('Reports') }}</th><th>{{ _('Actions') }}</th></tr></thead>
+      <tbody>
+      {% for u in users %}
+        <tr class="{{ '' if u['is_active'] else 'is-disabled' }}">
+          <td><b>{{ u['username'] }}</b>{% if u['email'] %}<span class="sub">{{ u['email'] }}{% if not u['email_verified'] %} · {{ _('not verified') }}{% endif %}</span>{% endif %}</td>
+          <td>{{ _(u['role']) }}{% if u['is_admin'] %} <span class="role-chip">{{ _('admin') }}</span>{% endif %}{% if not u['is_active'] %} <span class="internal-chip">{{ _('disabled') }}</span>{% endif %}</td>
+          <td class="mono">{{ u['reports'] }}</td>
+          <td>
+            {% if u['id'] == g.user['id'] %}
+              <span class="muted small">{{ _('This is you') }}</span>
+            {% else %}
+            <form class="row-actions" method="post" action="{{ url_for('staff.update_user', user_id=u['id']) }}">
+              {{ csrf_field() }}
+              {% if u['role'] == 'student' %}
+                <button class="btn-secondary btn-sm" name="action" value="make_staff">{{ _('Make staff') }}</button>
+              {% else %}
+                <button class="btn-secondary btn-sm" name="action" value="make_student">{{ _('Make student') }}</button>
+                <button class="btn-secondary btn-sm" name="action" value="toggle_admin">{{ _('Remove admin') if u['is_admin'] else _('Make admin') }}</button>
+              {% endif %}
+              <button class="btn-secondary btn-sm" name="action" value="toggle_active">{{ _('Enable') if not u['is_active'] else _('Disable') }}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <form class="card form-card" method="post" novalidate>
+    {{ csrf_field() }}
+    <h2>{{ _('New staff account') }}</h2>
+    <div class="field">
+      <label for="new-username">{{ _('Username') }}</label>
+      <input id="new-username" name="username" value="{{ form.get('username', '') }}" {% if errors.username %}class="is-invalid"{% endif %}>
+      {% if errors.username %}<p class="error">{{ errors.username }}</p>{% endif %}
+    </div>
+    <div class="field">
+      <label for="new-email">{{ _('Email') }} <span class="hint">({{ _('optional, for notifications and password reset') }})</span></label>
+      <input id="new-email" name="email" type="email" value="{{ form.get('email', '') }}" {% if errors.email %}class="is-invalid"{% endif %}>
+      {% if errors.email %}<p class="error">{{ errors.email }}</p>{% endif %}
+    </div>
+    <div class="field">
+      <label for="new-password">{{ _('Temporary password') }} <span class="hint">({{ _('at least 8 characters') }})</span></label>
+      <input id="new-password" name="password" type="password" autocomplete="new-password" {% if errors.password %}class="is-invalid"{% endif %}>
+      {% if errors.password %}<p class="error">{{ errors.password }}</p>{% endif %}
+    </div>
+    <button type="submit">{{ _('Create staff account') }}</button>
+  </form>
+</div>
+{% endblock %}

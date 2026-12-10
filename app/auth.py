@@ -14,7 +14,9 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from .constants import ROLE_STAFF, ROLE_STUDENT
 from .db import DEMO_USERS, get_db
+from .i18n import gettext as _
 from .mail import send_email, show_links
+from . import security
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
 
@@ -30,6 +32,8 @@ FORGOT_SENT_MESSAGE = ("If an account with that email exists, we have sent a lin
 RESEND_SENT_MESSAGE = ("If that account exists and is not verified yet, we have sent a new verification "
                        "email.")
 UNVERIFIED_MESSAGE = "Please verify your email before logging in. Check your inbox for the verification link."
+LOCKED_MESSAGE = "Too many failed attempts. Please wait 15 minutes and try again, or reset your password."
+DISABLED_MESSAGE = "This account has been disabled. Please contact the facilities office."
 
 
 def _serializer():
@@ -52,8 +56,12 @@ def load_logged_in_user():
     else:
         # g.user 是一列資料，可以用 g.user["username"]、g.user["role"] 取值
         g.user = get_db().execute(
-            "SELECT id, username, role, email FROM users WHERE id = ?", (user_id,)
+            "SELECT id, username, role, email, is_admin, is_active FROM users WHERE id = ?",
+            (user_id,),
         ).fetchone()
+        if g.user is not None and not g.user["is_active"]:
+            session.clear()  # 帳號被管理者停用：立刻登出
+            g.user = None
 
 
 # ---------------------------------------------------------------- 登入 / 登出（CF-12）
@@ -77,24 +85,36 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        # 防暴力破解：同一個 IP 對同一個帳號失敗 5 次，鎖 15 分鐘
+        if username and security.login_locked(username):
+            return render_template("auth/login.html", demo_accounts=_demo_accounts(),
+                                   username=username, error=_(LOCKED_MESSAGE)), 429
         user = _find_user(username) if username else None
 
         # 帳號不存在或密碼錯誤都顯示同一個訊息，不透露是哪一個錯（驗收條件 4）
         if user is None or not check_password_hash(user["password_hash"], password):
-            flash("Incorrect username or password.")
+            if username:
+                security.hit(security.login_key(username))
+            flash(_("Incorrect username or password."))
             return render_template("auth/login.html", demo_accounts=_demo_accounts(),
                                    username=username), 401
+
+        if not user["is_active"]:
+            return render_template("auth/login.html", demo_accounts=_demo_accounts(),
+                                   username=username, error=_(DISABLED_MESSAGE)), 403
 
         # 自行註冊的帳號要先完成 Email 驗證才能登入
         if not user["email_verified"]:
             return render_template("auth/login.html", demo_accounts=_demo_accounts(),
                                    username=username, unverified_email=user["email"],
-                                   error=UNVERIFIED_MESSAGE), 403
+                                   error=_(UNVERIFIED_MESSAGE)), 403
 
         # 登入成功：先清掉舊的 session，再記住這個使用者的 id
+        security.clear(security.login_key(username))
         session.clear()
         session["user_id"] = user["id"]
-        flash(f"Signed in as {user['username']} ({user['role']}).")  # 顯示角色（驗收條件 2）
+        # 顯示角色（驗收條件 2）
+        flash(_("Signed in as {name} ({role}).", name=user["username"], role=_(user["role"])))
         next_url = request.args.get("next", "")
         # 只接受站內的相對路徑，避免被導到別的網站
         if next_url.startswith("/") and not next_url.startswith("//"):
@@ -115,6 +135,8 @@ def logout():
 def _send_verification(user_id, email):
     token = _serializer().dumps({"uid": user_id, "email": email}, salt="verify-email")
     link = url_for("auth.verify_email", token=token, _external=True)
+    if not security.mail_allowed():
+        return link, False
     sent = send_email(
         email, "Verify your CampusFix account",
         "Welcome to CampusFix!\n\n"
@@ -131,20 +153,20 @@ def validate_registration(form):
     confirm = form.get("confirm", "")
     errors = {}
     if not USERNAME_RE.match(username):
-        errors["username"] = "Username must be 3-30 characters: letters, numbers, . _ -"
+        errors["username"] = _("Username must be 3-30 characters: letters, numbers, . _ -")
     if not EMAIL_RE.match(email):
-        errors["email"] = "Please enter a valid email address"
+        errors["email"] = _("Please enter a valid email address")
     if len(password) < MIN_PASSWORD:
-        errors["password"] = f"Password must be at least {MIN_PASSWORD} characters"
+        errors["password"] = _("Password must be at least {n} characters", n=MIN_PASSWORD)
     elif password != confirm:
-        errors["confirm"] = "Passwords do not match"
+        errors["confirm"] = _("Passwords do not match")
     db = get_db()
     if "username" not in errors and db.execute(
             "SELECT 1 FROM users WHERE username = ?", (username,)).fetchone():
-        errors["username"] = "This username is already taken"
+        errors["username"] = _("This username is already taken")
     if "email" not in errors and db.execute(
             "SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
-        errors["email"] = "An account with this email already exists"
+        errors["email"] = _("An account with this email already exists")
     return {"username": username, "email": email, "password": password}, errors
 
 
@@ -174,16 +196,16 @@ def verify_email(token):
     try:
         data = _serializer().loads(token, salt="verify-email", max_age=VERIFY_MAX_AGE)
     except SignatureExpired:
-        flash("This verification link has expired. Log in to get a new one.")
+        flash(_("This verification link has expired. Log in to get a new one."))
         return redirect(url_for("auth.login"))
     except BadSignature:
-        flash("This verification link is not valid.")
+        flash(_("This verification link is not valid."))
         return redirect(url_for("auth.login"))
     db = get_db()
     db.execute("UPDATE users SET email_verified = 1 WHERE id = ? AND email = ?",
                (data["uid"], data["email"]))
     db.commit()
-    flash("Email verified. You can log in now.")
+    flash(_("Email verified. You can log in now."))
     return redirect(url_for("auth.login"))
 
 
@@ -197,7 +219,7 @@ def resend_verification():
     if user is not None and not user["email_verified"]:
         link, sent = _send_verification(user["id"], user["email"])
     return render_template("auth/check_email.html", email=email, purpose="resend", sent=sent,
-                           message=RESEND_SENT_MESSAGE, demo_link=_demo_link(link) if link else None)
+                           message=_(RESEND_SENT_MESSAGE), demo_link=_demo_link(link) if link else None)
 
 
 # ---------------------------------------------------------------- 忘記密碼
@@ -222,19 +244,19 @@ def forgot_password():
         email = request.form.get("email", "").strip().lower()
         if not EMAIL_RE.match(email):
             return render_template("auth/forgot.html", email=email,
-                                   error="Please enter a valid email address"), 400
+                                   error=_("Please enter a valid email address")), 400
         user = get_db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
         link, sent = None, False
         if user is not None:
             link = url_for("auth.reset_password", token=_reset_token(user), _external=True)
-            sent = send_email(
+            sent = security.mail_allowed() and send_email(
                 email, "Reset your CampusFix password",
                 f"Hi {user['username']},\n\n"
                 f"Click this link to choose a new password (valid for 1 hour):\n{link}\n\n"
                 "If you did not ask to reset your password, you can ignore this email.",
             )
         return render_template("auth/check_email.html", email=email, purpose="reset", sent=sent,
-                               message=FORGOT_SENT_MESSAGE,
+                               message=_(FORGOT_SENT_MESSAGE),
                                demo_link=_demo_link(link) if link else None)
     return render_template("auth/forgot.html")
 
@@ -244,10 +266,10 @@ def reset_password(token):
     try:
         user = _user_from_reset_token(token)
     except SignatureExpired:
-        flash("This reset link has expired. Please ask for a new one.")
+        flash(_("This reset link has expired. Please ask for a new one."))
         return redirect(url_for("auth.forgot_password"))
     except BadSignature:
-        flash("This reset link is not valid or has already been used.")
+        flash(_("This reset link is not valid or has already been used."))
         return redirect(url_for("auth.forgot_password"))
 
     errors = {}
@@ -255,9 +277,9 @@ def reset_password(token):
         password = request.form.get("password", "")
         confirm = request.form.get("confirm", "")
         if len(password) < MIN_PASSWORD:
-            errors["password"] = f"Password must be at least {MIN_PASSWORD} characters"
+            errors["password"] = _("Password must be at least {n} characters", n=MIN_PASSWORD)
         elif password != confirm:
-            errors["confirm"] = "Passwords do not match"
+            errors["confirm"] = _("Passwords do not match")
         if not errors:
             db = get_db()
             # 能收到重設信就代表這個 Email 是本人的，順便視為已驗證
@@ -265,7 +287,7 @@ def reset_password(token):
                        (generate_password_hash(password), user["id"]))
             db.commit()
             session.clear()
-            flash("Your password has been changed. Please log in with the new password.")
+            flash(_("Your password has been changed. Please log in with the new password."))
             return redirect(url_for("auth.login"))
     return render_template("auth/reset.html", username=user["username"], errors=errors)
 

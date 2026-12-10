@@ -5,5 +5,8 @@
     "wsgi.py": {
       "excludeFiles": "{tests/**,design/**,instance/**,.venv/**,.pytest_cache/**,**/__pycache__/**}"
     }
-  }
+  },
+  "crons": [
+    { "path": "/tasks/sla-reminder", "schedule": "0 1 * * *" }
+  ]
 }

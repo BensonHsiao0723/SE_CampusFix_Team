@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
-{% block title %}Page not found – CampusFix{% endblock %}
+{% block title %}{{ _('Page not found') }} – CampusFix{% endblock %}
 {% block content %}
 <div class="error-page">
-  <div class="code-row"><span class="icon-tile">{{ icon('file-search') }}</span><span class="code">Error 404</span></div>
-  <h1>Page not found</h1>
-  <p class="body">The page you are looking for does not exist or has been moved. Check the address, or start again from the report list.</p>
+  <div class="code-row"><span class="icon-tile">{{ icon('file-search') }}</span><span class="code">{{ _('Error 404') }}</span></div>
+  <h1>{{ _('Page not found') }}</h1>
+  <p class="body">{{ _('The page you are looking for does not exist or has been moved. Check the address, or start again from the report list.') }}</p>
   <p class="actions">
-    <a class="btn" href="{{ url_for('reports.list_reports') }}">&larr; Back to reports</a>
-    <a class="btn btn-secondary" href="{{ url_for('reports.new_report') }}">Report a problem</a>
+    <a class="btn" href="{{ url_for('reports.list_reports') }}">&larr; {{ _('Back to reports') }}</a>
+    <a class="btn btn-secondary" href="{{ url_for('reports.new_report') }}">{{ _('Report a problem') }}</a>
   </p>
 </div>
 {% endblock %}

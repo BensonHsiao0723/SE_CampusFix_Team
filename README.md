@@ -23,6 +23,20 @@ Built with Python, Flask and SQLite for the NTPU Software Engineering course (Ca
 | Demo log in (final project) | The log in page lists the Student and Staff / Faculty demo accounts; click one to fill in the form | — |
 | Photos (final project) | Attach up to 3 photos to a report; the browser shrinks them before upload and they appear on the detail page | — |
 | My reports (final project) | Logged-in users see the reports they submitted, whether each one is resolved, and the resolution note; they get an email when a report is resolved | — |
+| Chinese / English | Every page in Traditional Chinese or English; Chinese browsers get Chinese automatically, the 中文 / EN link switches | — |
+| Activity timeline and messages | Each report shows who changed what and when; reporter and staff can exchange messages with photos; staff can add internal notes students cannot see | — |
+| Staff workflow | Filters (status, priority, location, category, assignee, overdue), sorting, pages, priority (Urgent / Normal / Low), assignee, deadlines (1 / 3 / 7 days) with overdue warnings | — |
+| Feedback | After a report is resolved the reporter rates it 1-5 stars or reopens it with a reason | — |
+| Me too (+1) | Logged-in users press "Me too" instead of reporting the same problem again; staff can sort by it | — |
+| Edit / withdraw | The reporter can edit or withdraw a report while it is still Submitted | — |
+| QR code reporting | Staff print QR codes per building / room; scanning opens the form with the location filled in | — |
+| Analytics and CSV | Reports per month, by category, location, status and priority, average time to fix, satisfaction; CSV export | — |
+| Accounts (admin) | Administrators create staff accounts, change roles and disable accounts | — |
+| Notifications | Bell in the top bar for status changes, messages, assignments and overdue reports; daily overdue reminder by Vercel Cron | — |
+| Anonymous reports, floor / room | Optional anonymous submission (staff do not see the name) and a free-text floor / room field | — |
+| Security | CSRF tokens on every form, login lock after 5 failed attempts (15 min), email sending limit, security headers, secure cookies | — |
+| Installable app (PWA) | Can be added to the phone home screen; shows an offline page without internet | — |
+| Continuous integration | GitHub Actions runs all tests on every push and pull request (`.github/workflows/tests.yml`) | — |
 
 ## Requirements
 
@@ -89,6 +103,9 @@ On the live site, set the mail variables before demonstrating sign-up or "Forgot
 
 `SHOW_DEMO_ACCOUNTS=0` hides the demo accounts on the log in page.
 
+`CRON_SECRET` (any random string, set in Vercel) enables the daily overdue reminder: `vercel.json` makes Vercel Cron call
+`/tasks/sla-reminder` every day at 09:00 Taiwan time; without the secret that address returns 404.
+
 ## Deploy (Vercel + Neon Postgres, free)
 
 The live site runs on Vercel (serverless Flask, does not sleep) with a free Neon Postgres database.
@@ -132,7 +149,7 @@ Static files live in `public/static` so Vercel serves them from its CDN. Photos 
 pytest -v
 ```
 
-98 automated tests. Test IDs match the team's test record in Confluence (TC-01 to TC-55).
+134 automated tests. Test IDs match the team's test record in Confluence (TC-01 to TC-55).
 
 | File | Story | Test IDs |
 |---|---|---|
@@ -148,6 +165,7 @@ pytest -v
 | `tests/test_cf6_check_similar.py` | CF-6 check before submitting | TC-47 to TC-50 |
 | `tests/test_cf10_location_filter.py` | CF-10 location filter | TC-51 to TC-55 |
 | `tests/test_smoke.py` | App starts, pages load, demo accounts exist | — |
+| `tests/test_upgrade_features.py` | Chinese / English, CSRF, login lock, timeline, messages, +1, rating, reopen, edit, withdraw, staff filters, assignment, analytics, CSV, QR codes, accounts, notifications, overdue reminder, PWA | — |
 | `tests/test_final_features.py` | Sign up, email verification, password reset, demo accounts, photos, My reports, resolved email, database upgrade | — |
 | `tests/test_postgres_adapter.py` | SQLite-to-Postgres SQL translation | — |
 
@@ -164,12 +182,20 @@ app/
   db.py            SQLite / Postgres connection, init-db command, demo accounts
   auth.py          login / logout / roles (CF-12), sign up, email verification, password reset
   mail.py          sending email over SMTP (demo mode when not configured)
+  security.py      CSRF tokens, login lock, email limit, security headers
+  i18n.py          Chinese / English switching; translations_zh.py holds the Chinese text
+  activity.py      activity timeline, notifications, deadlines (SLA)
+  notifications.py notification bell, language switch, PWA service worker
   reports.py       submit (with photos), check, list, search, detail, My reports   (CF-4 to CF-11, CF-6)
-  staff.py         staff dashboard, status update, resolved email   (CF-13)
+  staff.py         staff dashboard, status update (CF-13), assignment, analytics, CSV, QR codes,
+                   accounts, overdue reminder
   templates/       HTML pages (Jinja)
 public/static/     CSS (served by Vercel's CDN, and by Flask locally)
 design/            campusfix.pen UI/UX design (Pen)
 tests/             pytest tests (see table above)
+tools/             extract_strings.py lists text that still needs a Chinese translation
+.github/workflows/ GitHub Actions: run the tests on every push
+public/sw.js       PWA service worker; public/static/manifest.webmanifest and icons/
 wsgi.py, vercel.json  Vercel entry point and settings
 ```
 

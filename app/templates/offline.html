@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('You are offline') }} – CampusFix{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="code-row"><span class="icon-tile">{{ icon('info') }}</span><span class="code">{{ _('Offline') }}</span></div>
+  <h1>{{ _('You are offline') }}</h1>
+  <p class="body">{{ _('CampusFix needs an internet connection to load reports. Check your Wi-Fi or mobile data and try again.') }}</p>
+  <p class="actions"><a class="btn" href="{{ url_for('reports.list_reports') }}">{{ _('Try again') }}</a></p>
+</div>
+{% endblock %}

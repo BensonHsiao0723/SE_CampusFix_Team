@@ -1,61 +1,230 @@
 {% extends 'base.html' %}
-{% block title %}Report #{{ report['id'] }} – CampusFix{% endblock %}
+{% from '_macros.html' import option, status_badge, priority_badge, photo_picker %}
+{% block title %}{{ _('Report #{id}', id=report['id']) }} – CampusFix{% endblock %}
 {% block content %}
 {%- set st = report['status'] -%}
 {%- set steps = ['Submitted', 'In Progress', 'Resolved'] -%}
-{%- set hints = {'Submitted': 'Report received', 'In Progress': 'Staff is working on it', 'Resolved': 'Fixed and closed'} -%}
+{%- set hints = {'Submitted': _('Report received'), 'In Progress': _('Staff is working on it'), 'Resolved': _('Fixed and closed')} -%}
 {%- set cur = steps.index(st) if st in steps else 0 -%}
+{%- set here = url_for('reports.detail', report_id=report['id']) -%}
 {% if is_mine %}
-<a class="back-link" href="{{ url_for('reports.my_reports') }}">{{ icon('arrow-left') }}Back to my reports</a>
+<a class="back-link" href="{{ url_for('reports.my_reports') }}">{{ icon('arrow-left') }}{{ _('Back to my reports') }}</a>
+{% elif is_staff %}
+<a class="back-link" href="{{ url_for('staff.dashboard') }}">{{ icon('arrow-left') }}{{ _('Back to staff dashboard') }}</a>
 {% else %}
-<a class="back-link" href="{{ url_for('reports.list_reports') }}">{{ icon('arrow-left') }}Back to reports</a>
+<a class="back-link" href="{{ url_for('reports.list_reports') }}">{{ icon('arrow-left') }}{{ _('Back to reports') }}</a>
 {% endif %}
 
 <div class="detail-head">
-  <p class="eyebrow">Report #{{ report['id'] }} <span class="status status-{{ st|lower|replace(' ', '-') }}" data-field="status">{{ st }}</span>{% if is_mine %}<span class="mine-tag">Your report</span>{% endif %}</p>
+  <p class="eyebrow">{{ _('Report #{id}', id=report['id']) }} {{ status_badge(st, 'status') }}
+    {% if report['priority'] != 'Normal' %}{{ priority_badge(report['priority']) }}{% endif %}
+    {% if is_staff and overdue %}<span class="overdue-tag">{{ _('Overdue') }}</span>{% endif %}
+    {% if is_mine %}<span class="mine-tag">{{ _('Your report') }}</span>{% endif %}</p>
   <h1 data-field="title">{{ report['title'] }}</h1>
 </div>
 
 <div class="detail-grid">
-  <dl class="card detail-body report-detail">
-    <dt class="label-caps">Description</dt>
-    <dd class="multiline" data-field="description">{{ report['description'] }}</dd>
-    {% if photo_ids %}
-    <dt class="label-caps photos-label">Photos ({{ photo_ids|length }})</dt>
-    <dd class="photo-gallery">
-      {% for pid in photo_ids %}
-      <a href="{{ url_for('reports.photo', report_id=report['id'], photo_id=pid) }}" target="_blank" rel="noopener">
-        <img src="{{ url_for('reports.photo', report_id=report['id'], photo_id=pid) }}" alt="Photo {{ loop.index }} of report #{{ report['id'] }}" loading="lazy">
-      </a>
-      {% endfor %}
-    </dd>
+  <div class="detail-main">
+    <dl class="card detail-body report-detail">
+      <dt class="label-caps">{{ _('Description') }}</dt>
+      <dd class="multiline" data-field="description">{{ report['description'] }}</dd>
+      {% if photo_ids %}
+      <dt class="label-caps photos-label">{{ _('Photos ({n})', n=photo_ids|length) }}</dt>
+      <dd class="photo-gallery">
+        {% for pid in photo_ids %}
+        <a href="{{ url_for('reports.photo', report_id=report['id'], photo_id=pid) }}" target="_blank" rel="noopener">
+          <img src="{{ url_for('reports.photo', report_id=report['id'], photo_id=pid) }}" alt="{{ _('Photo {n} of report #{id}', n=loop.index, id=report['id']) }}" loading="lazy">
+        </a>
+        {% endfor %}
+      </dd>
+      {% endif %}
+      {# CF-11 AC1、AC3：只有 Resolved 且有處理說明時才顯示，show_resolution 在 reports.py 的 detail() 算好 #}
+      {% if show_resolution %}
+      <div class="resolution">
+        <dt>{{ icon('circle-check') }}{{ _('Resolution note') }}</dt>
+        <dd class="multiline" data-field="resolution_note">{{ report['resolution_note'] }}</dd>
+      </div>
+      {% endif %}
+    </dl>
+
+    {# 結案後：報修人可以評分，或回報還沒修好（重新開啟） #}
+    {% if is_mine and st == 'Resolved' %}
+    <section class="card feedback" id="feedback">
+      {% if report['rating'] %}
+        <h2>{{ _('Your rating') }}</h2>
+        <p class="stars-static" aria-label="{{ _('{n} out of 5 stars', n=report['rating']) }}">{% for i in range(5) %}<span class="{{ 'on' if i < report['rating'] else '' }}">★</span>{% endfor %}</p>
+        {% if report['rating_comment'] %}<p class="muted multiline">{{ report['rating_comment'] }}</p>{% endif %}
+        <details class="change"><summary>{{ _('Change rating') }}</summary>
+      {% else %}
+        <h2>{{ _('Was it fixed properly?') }}</h2>
+        <p class="muted">{{ _('Your feedback helps the facilities team improve.') }}</p>
+      {% endif %}
+        <form method="post" action="{{ url_for('reports.rate', report_id=report['id']) }}" class="rating-form">
+          {{ csrf_field() }}
+          <fieldset class="stars">
+            <legend class="sr-only">{{ _('Rating') }}</legend>
+            {% for n in range(5, 0, -1) %}
+            <input type="radio" id="star{{ n }}" name="rating" value="{{ n }}" {% if report['rating'] == n %}checked{% endif %}><label for="star{{ n }}" title="{{ _('{n} out of 5 stars', n=n) }}">★</label>
+            {% endfor %}
+          </fieldset>
+          <textarea name="rating_comment" rows="2" maxlength="500" placeholder="{{ _('Anything to add? (optional)') }}">{{ report['rating_comment'] or '' }}</textarea>
+          <button type="submit">{{ _('Send feedback') }}</button>
+        </form>
+      {% if report['rating'] %}</details>{% endif %}
+      <details class="reopen">
+        <summary>{{ _('Not fixed? Reopen this report') }}</summary>
+        <form method="post" action="{{ url_for('reports.reopen', report_id=report['id']) }}">
+          {{ csrf_field() }}
+          <label for="reason">{{ _('What is still wrong?') }}</label>
+          <textarea id="reason" name="reason" rows="3" required></textarea>
+          <button class="btn-danger" type="submit">{{ _('Reopen report') }}</button>
+        </form>
+      </details>
+    </section>
     {% endif %}
-    {# CF-11 AC1、AC3：只有 Resolved 且有處理說明時才顯示，show_resolution 在 reports.py 的 detail() 算好 #}
-    {% if show_resolution %}
-    <div class="resolution">
-      <dt>{{ icon('circle-check') }}Resolution note</dt>
-      <dd class="multiline" data-field="resolution_note">{{ report['resolution_note'] }}</dd>
+
+    {# 處理歷程時間軸 + 留言 #}
+    <section class="card timeline-card" id="timeline">
+      <h2>{{ _('Activity') }}</h2>
+      <ol class="timeline">
+        <li class="ev ev-created">
+          <span class="ev-dot"></span>
+          <div class="ev-body"><p><b>{{ _('Report submitted') }}</b></p><time class="mono">{{ report['created_at'] }}</time></div>
+        </li>
+        {% for e in events %}
+        {%- set who = _('Reporter') if e['actor_id'] and e['actor_id'] == report['created_by'] else (e['actor'] or _('Staff')) -%}
+        <li class="ev ev-{{ e['kind'] }}{% if e['internal'] %} ev-internal{% endif %}">
+          <span class="ev-dot"></span>
+          <div class="ev-body">
+            {% if e['kind'] == 'status' %}
+              <p>{{ _m('<b>{who}</b> changed the status to {status}', who=who, status=status_badge(e['status'])) }}</p>
+              {% if e['body'] %}<p class="ev-text multiline">{{ e['body'] }}</p>{% endif %}
+            {% elif e['kind'] == 'comment' %}
+              <p><b>{{ who }}</b>{% if e['actor_role'] == 'staff' and e['actor_id'] != report['created_by'] %} <span class="role-chip">{{ _('staff') }}</span>{% endif %}
+                {% if e['internal'] %}<span class="internal-chip">{{ _('Internal note') }}</span>{% endif %}</p>
+              <p class="ev-text multiline">{{ e['body'] }}</p>
+              {% if event_photos.get(e['id']) %}
+              <div class="photo-gallery small-gallery">
+                {% for pid in event_photos[e['id']] %}
+                <a href="{{ url_for('reports.photo', report_id=report['id'], photo_id=pid) }}" target="_blank" rel="noopener"><img src="{{ url_for('reports.photo', report_id=report['id'], photo_id=pid) }}" alt="{{ _('Photo') }}" loading="lazy"></a>
+                {% endfor %}
+              </div>
+              {% endif %}
+            {% elif e['kind'] == 'priority' %}
+              <p>{{ _m('<b>{who}</b> set the priority to {priority}', who=who, priority=priority_badge(e['status'])) }}</p>
+            {% elif e['kind'] == 'assigned' %}
+              <p>{% if e['body'] %}{{ _m('<b>{who}</b> assigned this report to <b>{name}</b>', who=who, name=e['body']) }}{% else %}{{ _m('<b>{who}</b> removed the assignee', who=who) }}{% endif %}</p>
+            {% elif e['kind'] == 'edited' %}
+              <p>{{ _m('<b>{who}</b> edited the report', who=who) }}</p>
+            {% elif e['kind'] == 'rating' %}
+              <p>{{ _m('<b>{who}</b> rated the repair {n}/5', who=who, n=e['status']) }} <span class="stars-inline">{% for i in range(5) %}{{ '★' if i < e['status']|int else '☆' }}{% endfor %}</span></p>
+              {% if e['body'] %}<p class="ev-text multiline">{{ e['body'] }}</p>{% endif %}
+            {% elif e['kind'] == 'reopened' %}
+              <p>{{ _m('<b>{who}</b> reopened the report', who=who) }}</p>
+              {% if e['body'] %}<p class="ev-text multiline">{{ e['body'] }}</p>{% endif %}
+            {% endif %}
+            <time class="mono">{{ e['created_at'] }}</time>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+
+      {% if can_comment %}
+      <form class="comment-form" id="comment-form" method="post" action="{{ url_for('reports.add_comment', report_id=report['id']) }}" enctype="multipart/form-data">
+        {{ csrf_field() }}
+        <label for="body">{{ _('Add a message') if not is_staff else _('Reply to the reporter or add an internal note') }}</label>
+        <textarea id="body" name="body" rows="3" maxlength="2000" placeholder="{{ _('e.g. It is the projector on the left side of the room.') if is_mine else _('e.g. Which projector is it?') }}"></textarea>
+        {{ photo_picker('comment-photos') }}
+        <div class="comment-actions">
+          {% if is_staff %}
+          <label class="check-inline"><input type="checkbox" name="internal" value="1"> {{ _('Internal note (only staff can see it)') }}</label>
+          {% endif %}
+          <button type="submit">{{ _('Send') }}</button>
+        </div>
+      </form>
+      {% elif not g.user %}
+      <p class="note">{{ icon('info') }}<span>{{ _m('<a href="{url}">Log in</a> to follow reports. Only the reporter and staff can post messages.', url=url_for('auth.login', next=here)) }}</span></p>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="detail-side">
+    <div class="card meta">
+      <dl>
+        <div><dt>{{ _('Location') }}</dt><dd data-field="location">{{ _(report['location']) }}</dd></div>
+        {% if report['room'] %}<div><dt>{{ _('Floor / room') }}</dt><dd>{{ report['room'] }}</dd></div>{% endif %}
+        <div><dt>{{ _('Category') }}</dt><dd data-field="category">{{ _(report['category']) }}</dd></div>
+        <div><dt>{{ _('Submitted') }}</dt><dd class="mono" data-field="created_at">{{ report['created_at'] }}</dd></div>
+        {# CF-11 AC2：顯示狀態最後一次更新的時間（staff 在 CF-13 改狀態時會更新 updated_at） #}
+        <div><dt>{{ _('Last updated') }}</dt><dd class="mono" data-field="updated_at">{{ report['updated_at'] }}</dd></div>
+        {% if assignee %}<div><dt>{{ _('Handled by') }}</dt><dd>{{ assignee['username'] }}</dd></div>{% endif %}
+      </dl>
+      <hr>
+      <div class="label-caps">{{ _('Progress') }}</div>
+      <ol class="progress">
+        {% for s in steps %}
+        <li class="{% if loop.index0 <= cur %}done{% endif %}{% if loop.index0 == cur %} current{% endif %}{% if loop.last %} final{% endif %}">
+          <b>{{ _(s) }}</b><span>{{ hints[s] }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+
+    {# 我也遇到（+1） #}
+    <div class="card metoo">
+      <p><b class="metoo-count">{{ votes }}</b> {{ _('other people have this problem too') }}</p>
+      {% if g.user and not is_mine and not is_staff and st != 'Resolved' %}
+      <form method="post" action="{{ url_for('reports.vote', report_id=report['id']) }}">
+        {{ csrf_field() }}
+        <button type="submit" class="{{ 'btn-secondary' if voted else '' }}">{{ _('Remove my +1') if voted else _('Me too (+1)') }}</button>
+      </form>
+      {% elif not g.user and st != 'Resolved' %}
+      <a class="btn btn-secondary" href="{{ url_for('auth.login', next=here) }}">{{ _('Log in to add +1') }}</a>
+      {% endif %}
+    </div>
+
+    {% if is_mine and st == 'Submitted' %}
+    <div class="card owner-actions">
+      <p class="muted">{{ _('Staff has not started yet, so you can still change or withdraw this report.') }}</p>
+      <a class="btn btn-secondary" href="{{ url_for('reports.edit_report', report_id=report['id']) }}">{{ _('Edit report') }}</a>
+      <form method="post" action="{{ url_for('reports.withdraw', report_id=report['id']) }}" onsubmit='return confirm({{ _("Withdraw this report? This cannot be undone.")|tojson }})'>
+        {{ csrf_field() }}
+        <button class="btn-danger-outline" type="submit">{{ _('Withdraw report') }}</button>
+      </form>
     </div>
     {% endif %}
-  </dl>
 
-  <aside class="card meta">
-    <dl>
-      <div><dt>Location</dt><dd data-field="location">{{ report['location'] }}</dd></div>
-      <div><dt>Category</dt><dd data-field="category">{{ report['category'] }}</dd></div>
-      <div><dt>Submitted</dt><dd class="mono" data-field="created_at">{{ report['created_at'] }}</dd></div>
-      {# CF-11 AC2：顯示狀態最後一次更新的時間（staff 在 CF-13 改狀態時會更新 updated_at） #}
-      <div><dt>Last updated</dt><dd class="mono" data-field="updated_at">{{ report['updated_at'] }}</dd></div>
-    </dl>
-    <hr>
-    <div class="label-caps">Progress</div>
-    <ol class="progress">
-      {% for s in steps %}
-      <li class="{% if loop.index0 <= cur %}done{% endif %}{% if loop.index0 == cur %} current{% endif %}{% if loop.last %} final{% endif %}">
-        <b>{{ s }}</b><span>{{ hints[s] }}</span>
-      </li>
-      {% endfor %}
-    </ol>
+    {% if is_staff %}
+    {# 職員處理面板（學生看不到） #}
+    <div class="card staff-panel">
+      <h2>{{ _('Staff actions') }}</h2>
+      <p class="muted small">{{ _('Reported by') }}: {% if report['anonymous'] %}<i>{{ _('Anonymous') }}</i>{% elif reporter %}{{ reporter['username'] }}{% if reporter['email'] %} · {{ reporter['email'] }}{% endif %}{% else %}{{ _('Guest (not logged in)') }}{% endif %}</p>
+      <form method="post" action="{{ url_for('staff.update_status', report_id=report['id']) }}">
+        {{ csrf_field() }}
+        <input type="hidden" name="next" value="{{ here }}">
+        <label for="panel-status">{{ _('Status') }}</label>
+        <select id="panel-status" name="status">{% for s in statuses %}{{ option(s, st == s) }}{% endfor %}</select>
+        <label for="panel-note">{{ _('Resolution note') }} <span class="hint">({{ _('required when Resolved') }})</span></label>
+        <textarea id="panel-note" name="resolution_note" rows="2">{{ report['resolution_note'] or '' }}</textarea>
+        <button type="submit">{{ _('Update status') }}</button>
+      </form>
+      <hr>
+      <form method="post" action="{{ url_for('staff.update_assignment', report_id=report['id']) }}">
+        {{ csrf_field() }}
+        <input type="hidden" name="next" value="{{ here }}">
+        <label for="panel-priority">{{ _('Priority') }}</label>
+        <select id="panel-priority" name="priority">{% for p in priorities %}{{ option(p, report['priority'] == p) }}{% endfor %}</select>
+        <label for="panel-assignee">{{ _('Assigned to') }}</label>
+        <select id="panel-assignee" name="assignee_id">
+          {{ option('', label=_('Nobody yet')) }}
+          {% for u in staff_users %}<option value="{{ u['id'] }}" {% if report['assignee_id'] == u['id'] %}selected{% endif %}>{{ u['username'] }}</option>{% endfor %}
+        </select>
+        <button class="btn-secondary" type="submit">{{ _('Save priority and assignee') }}</button>
+      </form>
+    </div>
+    {% endif %}
   </aside>
 </div>
 {% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='photo_picker.js') }}"></script>{% endblock %}

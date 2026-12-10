@@ -1,0 +1,39 @@
+{# 共用的小元件。用法：{% from '_macros.html' import option, status_badge, priority_badge, pager %} #}
+{% from '_icons.html' import icon %}
+
+{# 下拉選單的選項：資料庫存英文，畫面顯示目前語言。
+   英文時輸出 <option selected>Library</option>（和原本一樣），中文時才加 value="..." #}
+{% macro option(value, selected=False, label=None) -%}
+{%- set text = label if label is not none else _(value) -%}
+<option{% if text != value %} value="{{ value }}"{% endif %}{% if selected %} selected{% endif %}>{{ text }}</option>
+{%- endmacro %}
+
+{% macro status_badge(status, field=None) -%}
+<span class="status status-{{ status|lower|replace(' ', '-') }}"{% if field %} data-field="{{ field }}"{% endif %}>{{ _(status) }}</span>
+{%- endmacro %}
+
+{% macro priority_badge(priority) -%}
+<span class="priority priority-{{ priority|lower }}">{{ _(priority) }}</span>
+{%- endmacro %}
+
+{# 分頁：args 是目前的查詢參數（不含 page） #}
+{% macro pager(endpoint, page, pages, args) -%}
+{% if pages > 1 %}
+<nav class="pager" aria-label="{{ _('Pages') }}">
+  {% if page > 1 %}<a class="btn btn-secondary" href="{{ url_for(endpoint, page=page - 1, **args) }}">&larr; {{ _('Previous') }}</a>{% endif %}
+  <span>{{ _('Page {page} of {pages}', page=page, pages=pages) }}</span>
+  {% if page < pages %}<a class="btn btn-secondary" href="{{ url_for(endpoint, page=page + 1, **args) }}">{{ _('Next') }} &rarr;</a>{% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{# 照片選擇器（送出報修、留言都用）：搭配 /static/photo_picker.js #}
+{% macro photo_picker(input_id, error=None) -%}
+<label class="photo-drop {% if error %}is-invalid{% endif %}" for="{{ input_id }}">
+  {{ icon('image') }}
+  <span><b>{{ _('Add photos') }}</b><small>{{ _('Up to 3. Large photos are resized automatically.') }}</small></span>
+</label>
+<input id="{{ input_id }}" class="sr-only photo-input" name="photos" type="file" accept="image/*" multiple>
+<ul class="photo-previews" hidden></ul>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{%- endmacro %}

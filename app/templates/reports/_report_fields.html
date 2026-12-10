@@ -1,0 +1,39 @@
+{# 送出報修和編輯報修共用的欄位。需要 form、errors、locations、categories #}
+{% from '_macros.html' import option %}
+<div class="field">
+  <label for="title">{{ _('Title') }}</label>
+  <input id="title" name="title" value="{{ form.get('title', '') or '' }}" placeholder="{{ _('e.g. Projector not working') }}" maxlength="120" {% if errors.title %}class="is-invalid" aria-invalid="true"{% endif %}>
+  {% if errors.title %}<p class="error">{{ errors.title }}</p>{% endif %}
+</div>
+
+<div class="field-row">
+  <div class="field">
+    <label for="location">{{ _('Location') }}</label>
+    <select id="location" name="location" {% if errors.location %}class="is-invalid" aria-invalid="true"{% endif %}>
+      {{ option('', label=_('-- choose --')) }}
+      {% for loc in locations %}{{ option(loc, form.get('location') == loc) }}{% endfor %}
+    </select>
+    {% if errors.location %}<p class="error">{{ errors.location }}</p>{% endif %}
+  </div>
+
+  <div class="field">
+    <label for="room">{{ _('Floor / room') }} <span class="hint">({{ _('optional') }})</span></label>
+    <input id="room" name="room" value="{{ form.get('room', '') or '' }}" placeholder="{{ _('e.g. 3F Room 301') }}" maxlength="60" {% if errors.room %}class="is-invalid" aria-invalid="true"{% endif %}>
+    {% if errors.room %}<p class="error">{{ errors.room }}</p>{% endif %}
+  </div>
+</div>
+
+<div class="field">
+  <label for="category">{{ _('Category') }}</label>
+  <select id="category" name="category" {% if errors.category %}class="is-invalid" aria-invalid="true"{% endif %}>
+    {{ option('', label=_('-- choose --')) }}
+    {% for cat in categories %}{{ option(cat, form.get('category') == cat) }}{% endfor %}
+  </select>
+  {% if errors.category %}<p class="error">{{ errors.category }}</p>{% endif %}
+</div>
+
+<div class="field">
+  <label for="description">{{ _('Description') }}</label>
+  <textarea id="description" name="description" rows="5" placeholder="{{ _('Describe what is broken, where exactly, and since when.') }}" {% if errors.description %}class="is-invalid" aria-invalid="true"{% endif %}>{{ form.get('description', '') or '' }}</textarea>
+  {% if errors.description %}<p class="error">{{ errors.description }}</p>{% endif %}
+</div>

@@ -1,22 +1,23 @@
 {% extends 'base.html' %}
-{% block title %}Choose a new password – CampusFix{% endblock %}
+{% block title %}{{ _('Choose a new password') }} – CampusFix{% endblock %}
 {% block content %}
 <div class="center">
   <form class="card auth-card" method="post" novalidate>
+    {{ csrf_field() }}
     <div class="icon-tile">{{ icon('key') }}</div>
-    <h1>Choose a new password</h1>
-    <p class="lead">For account <strong>{{ username }}</strong>.</p>
+    <h1>{{ _('Choose a new password') }}</h1>
+    <p class="lead">{{ _m('For account <strong>{name}</strong>.', name=username) }}</p>
     <div class="field">
-      <label for="password">New password <span class="hint">(at least 8 characters)</span></label>
+      <label for="password">{{ _('New password') }} <span class="hint">({{ _('at least 8 characters') }})</span></label>
       <input id="password" name="password" type="password" autocomplete="new-password" autofocus {% if errors.password %}class="is-invalid" aria-invalid="true"{% endif %}>
       {% if errors.password %}<p class="error">{{ errors.password }}</p>{% endif %}
     </div>
     <div class="field">
-      <label for="confirm">Confirm new password</label>
+      <label for="confirm">{{ _('Confirm new password') }}</label>
       <input id="confirm" name="confirm" type="password" autocomplete="new-password" {% if errors.confirm %}class="is-invalid" aria-invalid="true"{% endif %}>
       {% if errors.confirm %}<p class="error">{{ errors.confirm }}</p>{% endif %}
     </div>
-    <button type="submit">Save new password</button>
+    <button type="submit">{{ _('Save new password') }}</button>
   </form>
 </div>
 {% endblock %}

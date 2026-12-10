@@ -1,176 +1,80 @@
 {% extends 'base.html' %}
-{% block title %}Report a problem – CampusFix{% endblock %}
+{% from '_macros.html' import option, status_badge, photo_picker %}
+{% block title %}{{ _('Report a problem') }} – CampusFix{% endblock %}
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Report a problem</h1>
-    <p class="lead">Tell the facilities team what is broken. Staff will update the status as they work on it.</p>
+    <h1>{{ _('Report a problem') }}</h1>
+    <p class="lead">{{ _('Tell the facilities team what is broken. Staff will update the status as they work on it.') }}</p>
   </div>
 </div>
 
 <div class="columns">
 {# CF-6：送出前先查查看有沒有人已經回報過同樣的問題（桌機在右側、手機在表單上方） #}
 <section class="card" id="check-existing">
-  <h2>{{ icon('search-check') }}Check existing reports first</h2>
-  <p>Someone may have reported the same problem already. Search by keyword and location before you submit.</p>
+  <h2>{{ icon('search-check') }}{{ _('Check existing reports first') }}</h2>
+  <p>{{ _('Someone may have reported the same problem already. Search by keyword and location before you submit.') }}</p>
   <form class="inline" method="get" action="{{ url_for('reports.new_report') }}#check-existing">
-    <input name="check_q" placeholder="Keyword" value="{{ check_q }}" aria-label="Keyword">
-    <select name="check_location" aria-label="Location">
-      <option value="">All locations</option>
-      {% for loc in locations %}
-        <option {% if check_location == loc %}selected{% endif %}>{{ loc }}</option>
-      {% endfor %}
+    <input name="check_q" placeholder="{{ _('Keyword') }}" value="{{ check_q }}" aria-label="{{ _('Keyword') }}">
+    <select name="check_location" aria-label="{{ _('Location') }}">
+      {{ option('', label=_('All locations')) }}
+      {% for loc in locations %}{{ option(loc, check_location == loc) }}{% endfor %}
     </select>
-    <button class="btn-secondary" type="submit">Check</button>
+    <button class="btn-secondary" type="submit">{{ _('Check') }}</button>
   </form>
 
   {% if checked %}
     {% if similar %}
-    <p class="result"><strong>{{ similar|length }} existing report(s) found.</strong> If one of them is your problem, open it instead of submitting a new one.</p>
+    <p class="result"><strong>{{ _('{n} existing report(s) found.', n=similar|length) }}</strong> {{ _('If one of them is your problem, open it and press "Me too" instead of submitting a new one.') }}</p>
     <ul class="similar">
       {% for r in similar %}
         <li>
           <div class="top">
             <a href="{{ url_for('reports.detail', report_id=r['id']) }}">#{{ r['id'] }}</a>
-            <span class="status status-{{ r['status']|lower|replace(' ', '-') }}">{{ r['status'] }}</span>
+            {{ status_badge(r['status']) }}
           </div>
           <strong>{{ r['title'] }}</strong>
-          <small>{{ r['location'] }}</small>
+          <small>{{ _(r['location']) }}{% if r['room'] %} · {{ r['room'] }}{% endif %}{% if r['votes'] %} · +{{ r['votes'] }}{% endif %}</small>
         </li>
       {% endfor %}
     </ul>
-    <p class="foot">Not the same problem? You can still submit a new report below.</p>
+    <p class="foot">{{ _('Not the same problem? You can still submit a new report below.') }}</p>
     {% else %}
-    <p class="result empty">No matching reports. You can submit a new report below.</p>
+    <p class="result empty">{{ _('No matching reports. You can submit a new report below.') }}</p>
     {% endif %}
   {% endif %}
 </section>
 
 <form class="card form-card" method="post" enctype="multipart/form-data" novalidate id="report-form">
-  <h2>New report</h2>
+  {{ csrf_field() }}
+  <h2>{{ _('New report') }}</h2>
   {% if not g.user %}
-  <p class="note login-hint">{{ icon('info') }}<span><a href="{{ url_for('auth.login', next=url_for('reports.new_report')) }}">Log in</a> first if you want to follow this report under <strong>My reports</strong>. You can also submit without an account.</span></p>
+  <p class="note login-hint">{{ icon('info') }}<span>{{ _m('<a href="{url}">Log in</a> first if you want to follow this report under <strong>My reports</strong> and get notified. You can also submit without an account.', url=url_for('auth.login', next=url_for('reports.new_report'))) }}</span></p>
   {% endif %}
-  <div class="field">
-    <label for="title">Title</label>
-    <input id="title" name="title" value="{{ form.get('title', '') }}" placeholder="e.g. Projector not working" {% if errors.title %}class="is-invalid" aria-invalid="true"{% endif %}>
-    {% if errors.title %}<p class="error">{{ errors.title }}</p>{% endif %}
-  </div>
 
-  <div class="field-row">
-    <div class="field">
-      <label for="location">Location</label>
-      <select id="location" name="location" {% if errors.location %}class="is-invalid" aria-invalid="true"{% endif %}>
-        <option value="">-- choose --</option>
-        {% for loc in locations %}
-          <option {% if form.get('location') == loc %}selected{% endif %}>{{ loc }}</option>
-        {% endfor %}
-      </select>
-      {% if errors.location %}<p class="error">{{ errors.location }}</p>{% endif %}
-    </div>
-
-    <div class="field">
-      <label for="category">Category</label>
-      <select id="category" name="category" {% if errors.category %}class="is-invalid" aria-invalid="true"{% endif %}>
-        <option value="">-- choose --</option>
-        {% for cat in categories %}
-          <option {% if form.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
-        {% endfor %}
-      </select>
-      {% if errors.category %}<p class="error">{{ errors.category }}</p>{% endif %}
-    </div>
-  </div>
+  {% include 'reports/_report_fields.html' %}
 
   <div class="field">
-    <label for="description">Description</label>
-    <textarea id="description" name="description" rows="5" placeholder="Describe what is broken, where exactly, and since when." {% if errors.description %}class="is-invalid" aria-invalid="true"{% endif %}>{{ form.get('description', '') }}</textarea>
-    {% if errors.description %}<p class="error">{{ errors.description }}</p>{% endif %}
-  </div>
-
-  <div class="field">
-    <label for="photos">Photos <span class="hint">(optional, up to 3)</span></label>
-    <label class="photo-drop {% if errors.photos %}is-invalid{% endif %}" for="photos">
-      {{ icon('image') }}
-      <span><b>Add photos</b><small>JPEG, PNG or WebP. Large photos are resized automatically.</small></span>
-    </label>
-    <input id="photos" class="sr-only" name="photos" type="file" accept="image/*" multiple>
-    <ul class="photo-previews" id="photo-previews" hidden></ul>
-    {% if errors.photos %}<p class="error">{{ errors.photos }}</p>{% endif %}
+    <label for="photos">{{ _('Photos') }} <span class="hint">({{ _('optional, up to 3') }})</span></label>
+    {{ photo_picker('photos', errors.photos) }}
     {% if errors and not errors.photos and request.method == 'POST' and request.files.getlist('photos')|selectattr('filename')|list %}
-    <p class="hint">Please choose your photos again before submitting.</p>
+    <p class="hint">{{ _('Please choose your photos again before submitting.') }}</p>
     {% endif %}
   </div>
 
+  {% if g.user %}
+  <label class="check-row">
+    <input type="checkbox" name="anonymous" value="1" {% if form.get('anonymous') %}checked{% endif %}>
+    <span><b>{{ _('Submit anonymously') }}</b><small>{{ _('Staff will not see your name. You still see it under My reports and get notified.') }}</small></span>
+  </label>
+  {% endif %}
+
   <div class="form-actions">
-    <a class="btn btn-secondary" href="{{ url_for('reports.list_reports') }}">Cancel</a>
-    <button type="submit">Submit report</button>
+    <a class="btn btn-secondary" href="{{ url_for('reports.list_reports') }}">{{ _('Cancel') }}</a>
+    <button type="submit">{{ _('Submit report') }}</button>
   </div>
 </form>
 </div>
 {% endblock %}
 
-{% block scripts %}
-<script>
-/* 選照片後：顯示縮圖，並在送出前把每張照片縮小成最長邊 1600px 的 JPEG。
-   手機拍的照片常常 3～8 MB，縮小後通常只有幾百 KB，上傳比較快，也不會超過雲端的大小限制。 */
-(function () {
-  var input = document.getElementById("photos");
-  var list = document.getElementById("photo-previews");
-  var MAX = 3, EDGE = 1600;
-  var files = [];
-
-  function render() {
-    list.innerHTML = "";
-    list.hidden = files.length === 0;
-    files.forEach(function (f, i) {
-      var li = document.createElement("li");
-      var img = document.createElement("img");
-      img.src = URL.createObjectURL(f);
-      img.alt = f.name;
-      var rm = document.createElement("button");
-      rm.type = "button";
-      rm.className = "photo-remove";
-      rm.setAttribute("aria-label", "Remove photo");
-      rm.textContent = "×";
-      rm.onclick = function () { files.splice(i, 1); sync(); render(); };
-      li.appendChild(img); li.appendChild(rm); list.appendChild(li);
-    });
-  }
-
-  function sync() {
-    var dt = new DataTransfer();
-    files.forEach(function (f) { dt.items.add(f); });
-    input.files = dt.files;
-  }
-
-  function shrink(file) {
-    return new Promise(function (resolve) {
-      if (!/^image\//.test(file.type) || file.type === "image/gif") return resolve(file);
-      var img = new Image();
-      img.onload = function () {
-        var scale = Math.min(1, EDGE / Math.max(img.width, img.height));
-        if (scale === 1 && file.size < 1024 * 1024) return resolve(file);
-        var c = document.createElement("canvas");
-        c.width = Math.round(img.width * scale);
-        c.height = Math.round(img.height * scale);
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        c.toBlob(function (blob) {
-          if (!blob) return resolve(file);
-          resolve(new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }));
-        }, "image/jpeg", 0.82);
-      };
-      img.onerror = function () { resolve(file); };  // 瀏覽器讀不了的格式就原檔上傳，交給伺服器檢查
-      img.src = URL.createObjectURL(file);
-    });
-  }
-
-  input.addEventListener("change", function () {
-    var picked = Array.prototype.slice.call(input.files);
-    Promise.all(picked.map(shrink)).then(function (small) {
-      files = files.concat(small).slice(0, MAX);
-      sync(); render();
-    });
-  });
-})();
-</script>
-{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='photo_picker.js') }}"></script>{% endblock %}

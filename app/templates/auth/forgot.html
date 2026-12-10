@@ -1,19 +1,20 @@
 {% extends 'base.html' %}
-{% block title %}Forgot password – CampusFix{% endblock %}
+{% block title %}{{ _('Forgot password') }} – CampusFix{% endblock %}
 {% block content %}
 <div class="center">
   <form class="card auth-card" method="post" novalidate>
+    {{ csrf_field() }}
     <div class="icon-tile">{{ icon('key') }}</div>
-    <h1>Forgot password</h1>
-    <p class="lead">Enter the email you registered with. We will send you a link to choose a new password.</p>
+    <h1>{{ _('Forgot password') }}</h1>
+    <p class="lead">{{ _('Enter the email you registered with. We will send you a link to choose a new password.') }}</p>
     <div class="field">
-      <label for="email">Email</label>
+      <label for="email">{{ _('Email') }}</label>
       <input id="email" name="email" type="email" autocomplete="email" value="{{ email or '' }}" autofocus {% if error %}class="is-invalid" aria-invalid="true"{% endif %}>
       {% if error %}<p class="error">{{ error }}</p>{% endif %}
     </div>
-    <button type="submit">Send reset link</button>
-    <p class="note">{{ icon('info') }}<span>Demo accounts (student1, staff1) have no email. Their passwords are shown on the log in page.</span></p>
-    <p class="auth-switch"><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
+    <button type="submit">{{ _('Send reset link') }}</button>
+    <p class="note">{{ icon('info') }}<span>{{ _('Demo accounts (student1, staff1) have no email. Their passwords are shown on the log in page.') }}</span></p>
+    <p class="auth-switch"><a href="{{ url_for('auth.login') }}">{{ _('Back to log in') }}</a></p>
   </form>
 </div>
 {% endblock %}

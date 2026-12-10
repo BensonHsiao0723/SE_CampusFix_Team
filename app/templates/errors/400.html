@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('Something went wrong') }} – CampusFix{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="code-row"><span class="icon-tile danger">{{ icon('info') }}</span><span class="code">{{ _('Error 400') }}</span></div>
+  <h1>{{ _('Something went wrong') }}</h1>
+  <p class="body">{{ _('The form expired or was sent from another site. Please go back, reload the page and try again.') }}</p>
+  <p class="actions">
+    <a class="btn" href="javascript:history.back()">&larr; {{ _('Go back') }}</a>
+    <a class="btn btn-secondary" href="{{ url_for('reports.list_reports') }}">{{ _('Back to reports') }}</a>
+  </p>
+</div>
+{% endblock %}

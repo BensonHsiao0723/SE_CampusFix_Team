@@ -156,9 +156,17 @@ def close_db(e=None):
 
 def _insert_demo_users(db):
     db.executemany(
-        "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
-        [(u, generate_password_hash(p), r) for u, p, r in DEMO_USERS],
+        "INSERT INTO users (username, password_hash, role, is_admin) VALUES (?, ?, ?, ?)",
+        [(u, generate_password_hash(p), r, 1 if r == ROLE_STAFF else 0) for u, p, r in DEMO_USERS],
     )
+
+
+ALL_TABLES = ("rate_limits", "notifications", "report_votes", "report_events", "report_photos",
+              "reports", "users")
+
+# 讓 Demo 職員 staff1 成為管理者（舊資料庫升級時也補上；已經有管理者就不動）
+_PROMOTE_DEMO_ADMIN = ("UPDATE users SET is_admin = 1 WHERE username = 'staff1' AND role = 'staff'"
+                       " AND NOT EXISTS (SELECT 1 FROM users WHERE is_admin = 1)")
 
 
 def init_db():
@@ -167,58 +175,95 @@ def init_db():
     schema = "schema_pg.sql" if using_postgres() else "schema.sql"
     with current_app.open_resource(schema) as f:
         script = f.read().decode("utf-8")
-    script = ("DROP TABLE IF EXISTS report_photos; DROP TABLE IF EXISTS reports;"
-              " DROP TABLE IF EXISTS users;\n" + script)
-    db.executescript(script)
+    drops = " ".join(f"DROP TABLE IF EXISTS {t};" for t in ALL_TABLES)
+    db.executescript(drops + "\n" + script)
     _insert_demo_users(db)
     db.commit()
 
 
+# (資料表, 欄位, 新增欄位用的 SQL)：舊版本機資料庫缺少的欄位
+_SQLITE_NEW_COLUMNS = [
+    ("users", "email", "TEXT"),
+    ("users", "email_verified", "INTEGER NOT NULL DEFAULT 1"),
+    ("users", "is_admin", "INTEGER NOT NULL DEFAULT 0"),
+    ("users", "is_active", "INTEGER NOT NULL DEFAULT 1"),
+    ("reports", "room", "TEXT"),
+    ("reports", "priority", "TEXT NOT NULL DEFAULT 'Normal'"),
+    ("reports", "assignee_id", "INTEGER REFERENCES users(id)"),
+    ("reports", "anonymous", "INTEGER NOT NULL DEFAULT 0"),
+    ("reports", "rating", "INTEGER"),
+    ("reports", "rating_comment", "TEXT"),
+    ("reports", "resolved_at", "TEXT"),
+    ("report_photos", "event_id", "INTEGER"),
+]
+
+
 def _migrate_sqlite(db):
-    """期末改版前建立的本機資料庫：補上 email 欄位與照片資料表，既有資料不動。"""
-    columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
-    if "email" not in columns:
-        db.execute("ALTER TABLE users ADD COLUMN email TEXT")
-    if "email_verified" not in columns:
-        db.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1")
+    """之前版本建立的本機資料庫：補上新欄位與新資料表，既有資料不動。"""
+    tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    for table, column, ddl in _SQLITE_NEW_COLUMNS:
+        if table not in tables:
+            continue  # 整張表不存在：下面執行 schema.sql 時會建立完整的表
+        columns = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+        if column not in columns:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
     db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(email)")
     with current_app.open_resource("schema.sql") as f:
-        db.executescript(f.read().decode("utf-8"))  # 只會建立還不存在的資料表（report_photos）
+        db.executescript(f.read().decode("utf-8"))  # 只會建立還不存在的資料表
+    db.execute("UPDATE reports SET resolved_at = updated_at"
+               " WHERE status = 'Resolved' AND resolved_at IS NULL")
+    db.execute(_PROMOTE_DEMO_ADMIN)
     db.commit()
 
 
 # Demo 用的虛構報修（期末 Demo 與雲端部署時，讓列表和統計一打開就有資料）
+# (標題, 大樓, 樓層/教室, 類別, 說明, 狀態, 處理說明, 優先級)
 DEMO_REPORTS = [
-    ("Projector not turning on", "Building A", "Equipment",
-     "Room A305 projector shows no signal from the HDMI cable.", "Submitted", None),
-    ("Wi-Fi drops every few minutes", "Library", "Wi-Fi/Network",
-     "2F reading area. Connection to the campus Wi-Fi keeps dropping.", "In Progress", None),
-    ("Broken chair in study room", "Student Center", "Facility",
-     "Study room 3: one chair has a cracked leg.", "Resolved",
-     "Chair replaced by the facilities team."),
-    ("Water leaking from ceiling", "Dormitory 1", "Facility",
-     "Hallway outside room 412, water drips after rain.", "Submitted", None),
-    ("Scoreboard display flickering", "Sports Hall", "Equipment",
-     "Main court scoreboard flickers during games.", "In Progress", None),
-    ("Printer out of toner", "Building B", "Equipment",
-     "B1 computer lab printer prints blank pages.", "Resolved", "Toner cartridge replaced."),
+    ("Projector not turning on", "Building A", "3F Room A305", "Equipment",
+     "The projector shows no signal from the HDMI cable.", "Submitted", None, "Urgent"),
+    ("Wi-Fi drops every few minutes", "Library", "2F reading area", "Wi-Fi/Network",
+     "Connection to the campus Wi-Fi keeps dropping.", "In Progress", None, "Normal"),
+    ("Broken chair in study room", "Student Center", "Study room 3", "Facility",
+     "One chair has a cracked leg.", "Resolved", "Chair replaced by the facilities team.", "Low"),
+    ("Water leaking from ceiling", "Dormitory 1", "4F hallway near room 412", "Facility",
+     "Water drips from the ceiling after rain.", "Submitted", None, "Urgent"),
+    ("Scoreboard display flickering", "Sports Hall", "Main court", "Equipment",
+     "The scoreboard flickers during games.", "In Progress", None, "Normal"),
+    ("Printer out of toner", "Building B", "B1 computer lab", "Equipment",
+     "The printer prints blank pages.", "Resolved", "Toner cartridge replaced.", "Normal"),
 ]
+
+
+def _insert_demo_reports(db):
+    db.executemany(
+        "INSERT INTO reports (title, location, room, category, description, status,"
+        " resolution_note, priority) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        DEMO_REPORTS,
+    )
+    # 處理歷程：讓 Demo 的時間軸有內容（已處理的報修補上狀態變更紀錄）
+    staff = db.execute("SELECT id FROM users WHERE username = 'staff1'").fetchone()
+    staff_id = staff[0] if staff else None
+    rows = db.execute("SELECT id, status, resolution_note FROM reports ORDER BY id").fetchall()
+    for report_id, status, note in rows:
+        if status in ("In Progress", "Resolved"):
+            db.execute("INSERT INTO report_events (report_id, actor_id, kind, status)"
+                       " VALUES (?, ?, 'status', 'In Progress')", (report_id, staff_id))
+        if status == "Resolved":
+            db.execute("INSERT INTO report_events (report_id, actor_id, kind, status, body)"
+                       " VALUES (?, ?, 'status', 'Resolved', ?)", (report_id, staff_id, note))
+            db.execute("UPDATE reports SET resolved_at = updated_at WHERE id = ?", (report_id,))
 
 
 def seed_demo_reports():
     db = get_db()
-    db.executemany(
-        "INSERT INTO reports (title, location, category, description, status, resolution_note)"
-        " VALUES (?, ?, ?, ?, ?, ?)",
-        DEMO_REPORTS,
-    )
+    _insert_demo_reports(db)
     db.commit()
 
 
 def ensure_db(app):
     """第一次啟動（例如剛部署到雲端）資料庫還是空的時候，自動建立資料表並放入 Demo 資料。
 
-    已經有資料就什麼都不做，所以重新部署不會清掉任何報修。
+    已經有資料就只補上新欄位與新資料表，所以重新部署不會清掉任何報修。
     """
     with app.app_context():
         if not using_postgres(app):
@@ -233,14 +278,11 @@ def ensure_db(app):
         # Vercel 可能同時啟動好幾台機器，用 advisory lock 確保只有一台在建表、放資料
         db.execute("SELECT pg_advisory_xact_lock(?)", (20261207,))
         with app.open_resource("schema_pg.sql") as f:
-            db.executescript(f.read().decode("utf-8"))  # CREATE TABLE IF NOT EXISTS，不會清資料
+            db.executescript(f.read().decode("utf-8"))  # IF NOT EXISTS，不會清資料
         if db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
             _insert_demo_users(db)
-            db.executemany(
-                "INSERT INTO reports (title, location, category, description, status, resolution_note)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                DEMO_REPORTS,
-            )
+            _insert_demo_reports(db)
+        db.execute(_PROMOTE_DEMO_ADMIN)
         db.commit()
         close_db()
 
