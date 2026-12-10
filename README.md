@@ -19,6 +19,10 @@ Built with Python, Flask and SQLite for the NTPU Software Engineering course (Ca
 | Manage resolution | Staff view to change status (Submitted, In Progress, Resolved); a resolution note is required when resolving; students see the note on resolved reports | CF-13, CF-11 |
 | Access control | Predefined demo accounts; only the staff role can open staff pages or update reports; others see an "Access denied" page | CF-12, CF-21 |
 | Preserve data | Reports and updates are stored in SQLite and survive page refresh and application restart | CF-4, CF-13 |
+| Accounts (final project) | Students sign up with an email address and must click the verification link before they can log in; "Forgot password?" sends a reset link valid for 1 hour | — |
+| Demo log in (final project) | The log in page lists the Student and Staff / Faculty demo accounts; click one to fill in the form | — |
+| Photos (final project) | Attach up to 3 photos to a report; the browser shrinks them before upload and they appear on the detail page | — |
+| My reports (final project) | Logged-in users see the reports they submitted, whether each one is resolved, and the resolution note; they get an email when a report is resolved | — |
 
 ## Requirements
 
@@ -61,33 +65,29 @@ Fictional accounts for demonstration only (no real personal data is used anywher
 | Student | `student1` | `student123` | Submit, list, search and open reports |
 | Staff   | `staff1`   | `staff123`   | Everything above, plus the **Staff** page to update status |
 
-Submitting and viewing reports does not require signing in; the staff page does.
+Both are also listed on the log in page. They have no email address, so "Forgot password?" does not apply to them.
+Submitting and viewing reports does not require signing in; **My reports** and the staff page do.
+Staff accounts cannot be created through sign-up.
 
-## Public REST API (final project)
+## Email (verification, password reset, resolved notices)
 
-Other websites and tools can read CampusFix data as JSON. Interactive docs are at `/api/docs`, the OpenAPI spec is at
-`/api/v1/openapi.json`, and `/api/demo` is a sample "external site" that only uses `fetch()`.
+Set these environment variables (locally or in Vercel > Settings > Environment Variables) to send real email.
+With Gmail, turn on 2-Step Verification and create an **App password** at https://myaccount.google.com/apppasswords.
 
-| Method | Path | Auth | What it returns |
-|---|---|---|---|
-| GET | `/api/v1/reports?q=&location=&status=&limit=&offset=` | none | Paged list, newest first (same search rules as the website) |
-| GET | `/api/v1/reports/{id}` | none | One report (resolution note only when Resolved) |
-| GET | `/api/v1/reports.csv` | none | CSV export (works with Google Sheets `=IMPORTDATA(url)`) |
-| GET | `/api/v1/stats` | none | Counts by status, location, category |
-| GET | `/api/v1/meta` | none | Allowed locations, categories, statuses |
-| POST | `/api/v1/reports` | `X-API-Key` | Create a report (201 + `Location` header) |
-| PATCH | `/api/v1/reports/{id}` | `X-API-Key` | Change status; note required for Resolved |
+| Variable | Example |
+|---|---|
+| `MAIL_SERVER` | `smtp.gmail.com` |
+| `MAIL_PORT` | `587` (or `465` for SSL) |
+| `MAIL_USERNAME` | `your.account@gmail.com` |
+| `MAIL_PASSWORD` | the 16-character app password |
+| `MAIL_FROM` | optional, e.g. `CampusFix <your.account@gmail.com>` |
 
-- GET endpoints send `Access-Control-Allow-Origin: *`, so any web page can call them.
-- Errors always look like `{"error": {"code", "message", "details"}}` (400, 401, 403, 404, 422, 429).
-- Rate limit: 60 requests per minute per IP (`API_RATE_LIMIT`), with `X-RateLimit-*` and `Retry-After` headers.
-- API keys come from the `API_KEYS` environment variable (comma separated). Locally it defaults to `demo-key-123`.
+Without these the app runs in **demo mode**: emails are not sent, only written to the server log. On your own computer
+the verification / reset link is then shown on the page so the flow can be tried (`MAIL_SHOW_LINKS`, on by default
+locally and off on Vercel, because on a public site it would let anyone reset any password).
+On the live site, set the mail variables before demonstrating sign-up or "Forgot password?".
 
-```bash
-curl http://127.0.0.1:5000/api/v1/reports?status=Resolved
-curl -X POST http://127.0.0.1:5000/api/v1/reports -H "X-API-Key: demo-key-123" -H "Content-Type: application/json" \
-     -d '{"title":"Lamp broken","location":"Library","category":"Facility","description":"3F desk lamp"}'
-```
+`SHOW_DEMO_ACCOUNTS=0` hides the demo accounts on the log in page.
 
 ## Deploy (Vercel + Neon Postgres, free)
 
@@ -102,8 +102,10 @@ talks to Postgres instead (`app/db.py` translates the project's SQLite SQL). Loc
 3. On the first request the app creates the tables and adds the demo accounts and demo reports. Redeploying never
    deletes data.
 
-Optional environment variables: `SECRET_KEY` (otherwise derived from `DATABASE_URL`), `API_KEYS` (default `demo-key-123`),
-`API_RATE_LIMIT`. Static files live in `public/static` so Vercel serves them from its CDN.
+Optional environment variables: `SECRET_KEY` (otherwise derived from `DATABASE_URL`) and the mail variables above.
+Static files live in `public/static` so Vercel serves them from its CDN. Photos are stored in the database
+(table `report_photos`), because Vercel cannot store files. Existing databases are upgraded automatically on start
+(new columns and tables are added; no data is removed).
 
 `render.yaml` / `Procfile` are kept for a gunicorn host; on Render's free plan data resets on every restart.
 
@@ -130,7 +132,7 @@ Optional environment variables: `SECRET_KEY` (otherwise derived from `DATABASE_U
 pytest -v
 ```
 
-68 automated tests. Test IDs match the team's test record in Confluence (TC-01 to TC-55).
+98 automated tests. Test IDs match the team's test record in Confluence (TC-01 to TC-55).
 
 | File | Story | Test IDs |
 |---|---|---|
@@ -146,6 +148,8 @@ pytest -v
 | `tests/test_cf6_check_similar.py` | CF-6 check before submitting | TC-47 to TC-50 |
 | `tests/test_cf10_location_filter.py` | CF-10 location filter | TC-51 to TC-55 |
 | `tests/test_smoke.py` | App starts, pages load, demo accounts exist | — |
+| `tests/test_final_features.py` | Sign up, email verification, password reset, demo accounts, photos, My reports, resolved email, database upgrade | — |
+| `tests/test_postgres_adapter.py` | SQLite-to-Postgres SQL translation | — |
 
 Tests use a temporary database, so they never touch `instance/campusfix.sqlite`.
 
@@ -158,10 +162,10 @@ app/
   schema.sql       database tables (SQLite, local and tests)
   schema_pg.sql    same tables for Neon Postgres (Vercel)
   db.py            SQLite / Postgres connection, init-db command, demo accounts
-  auth.py          login / logout / role checks                      (CF-12)
-  reports.py       submit, check, list, search, detail               (CF-4 to CF-11, CF-6)
-  staff.py         staff dashboard and status update                 (CF-13)
-  api.py           public REST API, Swagger docs, external demo page
+  auth.py          login / logout / roles (CF-12), sign up, email verification, password reset
+  mail.py          sending email over SMTP (demo mode when not configured)
+  reports.py       submit (with photos), check, list, search, detail, My reports   (CF-4 to CF-11, CF-6)
+  staff.py         staff dashboard, status update, resolved email   (CF-13)
   templates/       HTML pages (Jinja)
 public/static/     CSS (served by Vercel's CDN, and by Flask locally)
 design/            campusfix.pen UI/UX design (Pen)

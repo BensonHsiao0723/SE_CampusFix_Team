@@ -1,7 +1,8 @@
-"""學生端：送出報修、列表、詳細頁、搜尋。對應 Story CF-4～CF-11。"""
-from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+"""學生端：送出報修、列表、詳細頁、搜尋（CF-4～CF-11），以及期末加的照片與「我的報修」。"""
+from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, url_for
 
-from .constants import CATEGORIES, LOCATIONS, STATUS_RESOLVED, STATUS_SUBMITTED
+from .auth import login_required
+from .constants import CATEGORIES, LOCATIONS, STATUS_IN_PROGRESS, STATUS_RESOLVED, STATUS_SUBMITTED
 from .db import get_db
 
 bp = Blueprint("reports", __name__, url_prefix="/reports")
@@ -65,9 +66,46 @@ def validate_choices(form):
 
 REPORT_FIELDS = ("title", "location", "category", "description")
 
+# 照片：最多 3 張、每張 3 MB。瀏覽器送出前會先縮小成約 1600px 的 JPEG（new.html），通常只有幾百 KB。
+MAX_PHOTOS = 3
+MAX_PHOTO_BYTES = 3 * 1024 * 1024
+PHOTO_TOO_MANY = f"You can attach up to {MAX_PHOTOS} photos"
+PHOTO_TOO_LARGE = "Each photo must be 3 MB or smaller"
+PHOTO_BAD_TYPE = "Photos must be JPEG, PNG, GIF or WebP images"
+
+
+def detect_image_type(data):
+    """看檔案開頭的位元組判斷圖片格式，不相信瀏覽器送來的檔名或 Content-Type。"""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def read_photos(files):
+    """回傳 ([(mime, bytes), ...], 錯誤訊息或 None)。沒選照片時回傳空清單。"""
+    chosen = [f for f in files if f and f.filename]
+    if len(chosen) > MAX_PHOTOS:
+        return [], PHOTO_TOO_MANY
+    photos = []
+    for f in chosen:
+        data = f.read(MAX_PHOTO_BYTES + 1)
+        if len(data) > MAX_PHOTO_BYTES:
+            return [], PHOTO_TOO_LARGE
+        mime = detect_image_type(data)
+        if mime is None:
+            return [], PHOTO_BAD_TYPE
+        photos.append((mime, data))
+    return photos, None
+
 
 def validate_report(data):
-    """CF-4 + CF-5 的完整檢查，網頁表單和 REST API（app/api.py）共用。
+    """CF-4 + CF-5 的完整檢查，送出報修表單使用。
 
     回傳 (clean, errors)：clean 是 strip() 後的四個欄位，errors 是 {欄位: 訊息}。
     """
@@ -75,7 +113,6 @@ def validate_report(data):
     errors = {}
     for field in REPORT_FIELDS:
         value = data.get(field, "")
-        # API 可能送來數字或 null，非字串一律當成沒填
         clean[field] = value.strip() if isinstance(value, str) else ""
         # CF-4：每個空白的欄位都給一個「指出是哪個欄位」的錯誤訊息
         if not clean[field]:
@@ -94,6 +131,9 @@ def new_report():
         clean, errors = validate_report(form)
         title, location = clean["title"], clean["location"]
         category, description = clean["category"], clean["description"]
+        photos, photo_error = read_photos(request.files.getlist("photos"))
+        if photo_error:
+            errors["photos"] = photo_error
 
         # CF-4：沒有任何錯誤才寫進資料庫；有錯就往下走，重新顯示表單和錯誤訊息
         if not errors:
@@ -104,8 +144,11 @@ def new_report():
                 (title, location, category, description,
                  g.user["id"] if g.user else None),
             )
-            db.commit()  # 寫進 SQLite 檔案，重新整理或重開程式後資料仍在
             report_id = cursor.lastrowid  # 資料庫自動產生的唯一 ID
+            for mime, data in photos:
+                db.execute("INSERT INTO report_photos (report_id, mime, data) VALUES (?, ?, ?)",
+                           (report_id, mime, data))
+            db.commit()  # 報修和照片一起寫進資料庫，重新整理或重開程式後資料仍在
             flash(f"Report #{report_id} submitted. Status: {STATUS_SUBMITTED}")
             return redirect(url_for("reports.detail", report_id=report_id))
     # CF-6：表單上方的「送出前先查查看」面板。用 check_q / check_location 當參數名稱，
@@ -133,8 +176,39 @@ def list_reports():
     reports = search_reports(keyword, location)
     return render_template(
         "reports/list.html", reports=reports,
-        keyword=keyword, location=location, locations=LOCATIONS,
+        keyword=keyword, location=location, locations=LOCATIONS, stats=report_stats(),
     )
+
+
+def report_stats(user_id=None):
+    """列表頁上方的統計卡片（全部、未結案、處理中、結案率）。給 user_id 時只算那個人的報修。"""
+    sql = "SELECT status, COUNT(*) FROM reports"
+    params = ()
+    if user_id is not None:
+        sql += " WHERE created_by = ?"
+        params = (user_id,)
+    counts = {row[0]: row[1] for row in get_db().execute(sql + " GROUP BY status", params)}
+    total = sum(counts.values())
+    resolved = counts.get(STATUS_RESOLVED, 0)
+    return {
+        "total": total,
+        "open": total - resolved,
+        "in_progress": counts.get(STATUS_IN_PROGRESS, 0),
+        "resolved": resolved,
+        "rate": round(resolved * 100 / total) if total else 0,
+    }
+
+
+@bp.route("/mine")
+@login_required
+def my_reports():
+    """登入後看自己送出的報修，以及是否已經結案（Resolved）和處理說明。"""
+    reports = get_db().execute(
+        "SELECT id, title, location, category, status, resolution_note, created_at, updated_at"
+        " FROM reports WHERE created_by = ? ORDER BY created_at DESC, id DESC",
+        (g.user["id"],),
+    ).fetchall()
+    return render_template("reports/mine.html", reports=reports, stats=report_stats(g.user["id"]))
 
 
 @bp.route("/lookup")
@@ -176,8 +250,28 @@ def detail(report_id):
     # In Progress 就算有說明也不顯示（PO 授權的設計決定）：Resolved 改回 In Progress 時，
     # CF-13 的表單會沿用舊的說明，若照樣顯示，學生會看到「已修好」的過期說明。
     show_resolution = report["status"] == STATUS_RESOLVED and bool(report["resolution_note"])
+    photo_ids = [row["id"] for row in get_db().execute(
+        "SELECT id FROM report_photos WHERE report_id = ? ORDER BY id", (report_id,))]
+    is_mine = bool(g.user and report["created_by"] == g.user["id"])
     return render_template("reports/detail.html", report=report,
-                           show_resolution=show_resolution)
+                           show_resolution=show_resolution, photo_ids=photo_ids, is_mine=is_mine)
+
+
+@bp.route("/<int:report_id>/photos/<int:photo_id>")
+def photo(report_id, photo_id):
+    """回傳照片本身。照片和報修一樣是公開的，網址要同時對上報修 ID 和照片 ID。"""
+    if report_id > MAX_REPORT_ID or photo_id > MAX_REPORT_ID:
+        abort(404)
+    row = get_db().execute(
+        "SELECT mime, data FROM report_photos WHERE id = ? AND report_id = ?",
+        (photo_id, report_id),
+    ).fetchone()
+    if row is None:
+        abort(404)
+    resp = Response(bytes(row["data"]), mimetype=row["mime"])  # Postgres 回傳 memoryview，轉成 bytes
+    resp.headers["Cache-Control"] = "public, max-age=86400, immutable"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
 
 
 @bp.route("/<path:raw_id>")

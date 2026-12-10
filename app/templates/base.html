@@ -20,7 +20,9 @@
       <nav class="nav" id="site-nav">
         <a href="{{ url_for('reports.list_reports') }}" {% if ep in ('reports.list_reports', 'reports.detail', 'reports.lookup') %}aria-current="page"{% endif %}>Reports</a>
         <a href="{{ url_for('reports.new_report') }}" {% if ep == 'reports.new_report' %}aria-current="page"{% endif %}>Report a problem</a>
-        <a href="{{ url_for('api.docs') }}">API</a>
+        {% if g.user %}
+          <a href="{{ url_for('reports.my_reports') }}" {% if ep == 'reports.my_reports' %}aria-current="page"{% endif %}>My reports</a>
+        {% endif %}
         {% if g.user and g.user['role'] == 'staff' %}
           <a href="{{ url_for('staff.dashboard') }}" {% if ep.startswith('staff.') %}aria-current="page"{% endif %}>Staff</a>
         {% endif %}
@@ -30,6 +32,7 @@
           <a href="{{ url_for('auth.logout') }}">Log out</a>
         {% else %}
           <a href="{{ url_for('auth.login') }}" {% if ep == 'auth.login' %}aria-current="page"{% endif %}>Log in</a>
+          <a href="{{ url_for('auth.register') }}" {% if ep == 'auth.register' %}aria-current="page"{% endif %}>Sign up</a>
         {% endif %}
       </nav>
     </div>

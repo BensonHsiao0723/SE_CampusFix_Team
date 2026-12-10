@@ -5,10 +5,14 @@
 {%- set steps = ['Submitted', 'In Progress', 'Resolved'] -%}
 {%- set hints = {'Submitted': 'Report received', 'In Progress': 'Staff is working on it', 'Resolved': 'Fixed and closed'} -%}
 {%- set cur = steps.index(st) if st in steps else 0 -%}
+{% if is_mine %}
+<a class="back-link" href="{{ url_for('reports.my_reports') }}">{{ icon('arrow-left') }}Back to my reports</a>
+{% else %}
 <a class="back-link" href="{{ url_for('reports.list_reports') }}">{{ icon('arrow-left') }}Back to reports</a>
+{% endif %}
 
 <div class="detail-head">
-  <p class="eyebrow">Report #{{ report['id'] }} <span class="status status-{{ st|lower|replace(' ', '-') }}" data-field="status">{{ st }}</span></p>
+  <p class="eyebrow">Report #{{ report['id'] }} <span class="status status-{{ st|lower|replace(' ', '-') }}" data-field="status">{{ st }}</span>{% if is_mine %}<span class="mine-tag">Your report</span>{% endif %}</p>
   <h1 data-field="title">{{ report['title'] }}</h1>
 </div>
 
@@ -16,6 +20,16 @@
   <dl class="card detail-body report-detail">
     <dt class="label-caps">Description</dt>
     <dd class="multiline" data-field="description">{{ report['description'] }}</dd>
+    {% if photo_ids %}
+    <dt class="label-caps photos-label">Photos ({{ photo_ids|length }})</dt>
+    <dd class="photo-gallery">
+      {% for pid in photo_ids %}
+      <a href="{{ url_for('reports.photo', report_id=report['id'], photo_id=pid) }}" target="_blank" rel="noopener">
+        <img src="{{ url_for('reports.photo', report_id=report['id'], photo_id=pid) }}" alt="Photo {{ loop.index }} of report #{{ report['id'] }}" loading="lazy">
+      </a>
+      {% endfor %}
+    </dd>
+    {% endif %}
     {# CF-11 AC1、AC3：只有 Resolved 且有處理說明時才顯示，show_resolution 在 reports.py 的 detail() 算好 #}
     {% if show_resolution %}
     <div class="resolution">

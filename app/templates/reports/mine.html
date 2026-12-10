@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}My reports – CampusFix{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>My reports</h1>
+    <p class="lead">Reports you submitted while logged in as {{ g.user['username'] }}, and whether they are resolved.</p>
+  </div>
+  <a class="btn" href="{{ url_for('reports.new_report') }}">{{ icon('plus') }}Report a problem</a>
+</div>
+
+{% if reports %}
+<section class="stats" aria-label="My report statistics">
+  <div class="stat"><div class="stat-label">My reports</div><div class="stat-value">{{ stats.total }}</div><div class="stat-hint">submitted</div></div>
+  <div class="stat"><div class="stat-label">Waiting</div><div class="stat-value">{{ stats.open - stats.in_progress }}</div><div class="stat-hint">not started yet</div></div>
+  <div class="stat"><div class="stat-label">In progress</div><div class="stat-value">{{ stats.in_progress }}</div><div class="stat-hint">being handled</div></div>
+  <div class="stat"><div class="stat-label">Resolved</div><div class="stat-value good">{{ stats.resolved }}</div><div class="stat-hint">closed</div></div>
+</section>
+
+<ul class="my-list">
+  {% for r in reports %}
+  {%- set resolved = r['status'] == 'Resolved' -%}
+  <li class="card my-item{% if resolved %} is-resolved{% endif %}">
+    <div class="my-top">
+      <a class="mono" href="{{ url_for('reports.detail', report_id=r['id']) }}">#{{ r['id'] }}</a>
+      <span class="status status-{{ r['status']|lower|replace(' ', '-') }}">{{ r['status'] }}</span>
+    </div>
+    <h2><a href="{{ url_for('reports.detail', report_id=r['id']) }}">{{ r['title'] }}</a></h2>
+    <p class="meta-line">{{ r['location'] }} · {{ r['category'] }} · submitted <span class="mono">{{ r['created_at'] }}</span>
+      · last updated <span class="mono">{{ r['updated_at'] }}</span></p>
+    {% if resolved %}
+    <p class="my-result">{{ icon('circle-check') }}<span><b>Resolved.</b> {{ r['resolution_note'] or '' }}</span></p>
+    {% elif r['status'] == 'In Progress' %}
+    <p class="my-result progress-note">{{ icon('info') }}<span>Staff is working on it.</span></p>
+    {% else %}
+    <p class="my-result waiting-note">{{ icon('info') }}<span>Received. Waiting for staff to start.</span></p>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="empty-state">
+  <p class="empty">You have not submitted any reports while logged in.</p>
+  <p class="muted small">Reports you submit after logging in will show up here, so you can see when they are resolved.</p>
+</div>
+{% endif %}
+{% endblock %}

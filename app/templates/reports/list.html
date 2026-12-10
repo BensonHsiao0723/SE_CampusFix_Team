@@ -9,12 +9,12 @@
   <a class="btn" href="{{ url_for('reports.new_report') }}">{{ icon('plus') }}Report a problem</a>
 </div>
 
-{# 統計數字來自公開 API /api/v1/stats（瀏覽器端讀取；讀不到就整排隱藏，不影響列表） #}
-<section class="stats" id="stats" aria-label="Report statistics" hidden>
-  <div class="stat"><div class="stat-label">Total reports</div><div class="stat-value" data-stat="total">–</div><div class="stat-hint">all time</div></div>
-  <div class="stat"><div class="stat-label">Open</div><div class="stat-value" data-stat="open">–</div><div class="stat-hint">Submitted + In Progress</div></div>
-  <div class="stat"><div class="stat-label">In progress</div><div class="stat-value" data-stat="progress">–</div><div class="stat-hint">being handled</div></div>
-  <div class="stat"><div class="stat-label">Resolution rate</div><div class="stat-value good" data-stat="rate">–</div><div class="stat-hint" data-stat="resolved">resolved</div></div>
+{# 統計數字由 reports.py 的 report_stats() 算好 #}
+<section class="stats" id="stats" aria-label="Report statistics">
+  <div class="stat"><div class="stat-label">Total reports</div><div class="stat-value">{{ stats.total }}</div><div class="stat-hint">all time</div></div>
+  <div class="stat"><div class="stat-label">Open</div><div class="stat-value">{{ stats.open }}</div><div class="stat-hint">Submitted + In Progress</div></div>
+  <div class="stat"><div class="stat-label">In progress</div><div class="stat-value">{{ stats.in_progress }}</div><div class="stat-hint">being handled</div></div>
+  <div class="stat"><div class="stat-label">Resolution rate</div><div class="stat-value good">{{ stats.rate }}%</div><div class="stat-hint">{{ stats.resolved }} resolved</div></div>
 </section>
 
 <div class="toolbar">
@@ -61,18 +61,4 @@
 {# CF-7：資料庫裡還沒有任何報修 #}
 <div class="empty-state"><p class="empty">No reports yet.</p></div>
 {% endif %}
-{% endblock %}
-
-{% block scripts %}
-<script>
-  fetch("{{ url_for('api.stats') }}").then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (s) {
-    var set = function (k, v) { document.querySelector('[data-stat="' + k + '"]').textContent = v; };
-    set("total", s.total);
-    set("open", s.open);
-    set("progress", s.by_status["In Progress"]);
-    set("rate", Math.round(s.resolution_rate * 100) + "%");
-    set("resolved", s.by_status["Resolved"] + " resolved");
-    document.getElementById("stats").hidden = false;
-  }).catch(function () {});
-</script>
 {% endblock %}

@@ -1,21 +1,75 @@
 {% extends 'base.html' %}
 {% block title %}Log in – CampusFix{% endblock %}
 {% block content %}
-<div class="center">
-  <form class="card auth-card" method="post">
+<div class="auth-layout">
+  <form class="card auth-card" method="post" id="login-form">
     <div class="icon-tile">{{ icon('log-in') }}</div>
     <h1>Log in</h1>
-    <p class="lead">Staff log in to update report status.</p>
+    <p class="lead">Log in to track your reports. Staff log in to update report status.</p>
+
+    {% if error %}
+    <div class="alert" role="alert">
+      <p>{{ error }}</p>
+      {% if unverified_email %}
+      <p class="alert-action">Did not get the email?</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
     <div class="field">
-      <label for="username">Username</label>
-      <input id="username" name="username" autocomplete="username" autofocus>
+      <label for="username">Username or email</label>
+      <input id="username" name="username" autocomplete="username" value="{{ username or '' }}" {% if not username %}autofocus{% endif %}>
     </div>
     <div class="field">
-      <label for="password">Password</label>
+      <div class="label-row">
+        <label for="password">Password</label>
+        <a class="small-link" href="{{ url_for('auth.forgot_password') }}">Forgot password?</a>
+      </div>
       <input id="password" name="password" type="password" autocomplete="current-password">
     </div>
     <button type="submit">Log in</button>
-    <p class="note">{{ icon('info') }}<span>Demo accounts are listed in the README.</span></p>
+    <p class="auth-switch">New student? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
   </form>
+
+  {% if unverified_email %}
+  {# 尚未驗證的帳號：可以重寄驗證信（獨立的表單，不能放在登入表單裡面） #}
+  <form class="card auth-card resend-card" method="post" action="{{ url_for('auth.resend_verification') }}">
+    <input type="hidden" name="email" value="{{ unverified_email }}">
+    <p>{{ icon('mail') }}<span>Send the verification email to <strong>{{ unverified_email }}</strong> again.</span></p>
+    <button class="btn-secondary" type="submit">Resend verification email</button>
+  </form>
+  {% endif %}
+
+  {% if demo_accounts %}
+  {# 上課 Demo 用：點一下就填好帳號密碼。正式使用時設定 SHOW_DEMO_ACCOUNTS=0 就不顯示 #}
+  <section class="card demo-accounts" aria-labelledby="demo-title">
+    <h2 id="demo-title">Demo accounts</h2>
+    <p class="muted">Fictional accounts for the class demo. Click one to fill in the form.</p>
+    <div class="demo-list">
+      {% for a in demo_accounts %}
+      <button type="button" class="demo-account" data-username="{{ a.username }}" data-password="{{ a.password }}">
+        <span class="demo-icon">{{ icon('briefcase' if a.role == 'staff' else 'graduation-cap') }}</span>
+        <span class="demo-text">
+          <b>{{ 'Staff / Faculty' if a.role == 'staff' else 'Student' }}</b>
+          <span class="mono">{{ a.username }} / {{ a.password }}</span>
+          <small>{{ 'Manage reports and update status' if a.role == 'staff' else 'Submit reports and track My reports' }}</small>
+        </span>
+      </button>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll(".demo-account").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.getElementById("username").value = b.dataset.username;
+      document.getElementById("password").value = b.dataset.password;
+      document.querySelector("#login-form button[type=submit]").focus();
+    });
+  });
+</script>
 {% endblock %}

@@ -167,14 +167,27 @@ def init_db():
     schema = "schema_pg.sql" if using_postgres() else "schema.sql"
     with current_app.open_resource(schema) as f:
         script = f.read().decode("utf-8")
-    if using_postgres():
-        script = "DROP TABLE IF EXISTS reports; DROP TABLE IF EXISTS users;\n" + script
+    script = ("DROP TABLE IF EXISTS report_photos; DROP TABLE IF EXISTS reports;"
+              " DROP TABLE IF EXISTS users;\n" + script)
     db.executescript(script)
     _insert_demo_users(db)
     db.commit()
 
 
-# Demo 用的虛構報修（期末 Demo 與雲端部署時，讓列表、統計、API 一打開就有資料）
+def _migrate_sqlite(db):
+    """期末改版前建立的本機資料庫：補上 email 欄位與照片資料表，既有資料不動。"""
+    columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
+    if "email" not in columns:
+        db.execute("ALTER TABLE users ADD COLUMN email TEXT")
+    if "email_verified" not in columns:
+        db.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1")
+    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(email)")
+    with current_app.open_resource("schema.sql") as f:
+        db.executescript(f.read().decode("utf-8"))  # 只會建立還不存在的資料表（report_photos）
+    db.commit()
+
+
+# Demo 用的虛構報修（期末 Demo 與雲端部署時，讓列表和統計一打開就有資料）
 DEMO_REPORTS = [
     ("Projector not turning on", "Building A", "Equipment",
      "Room A305 projector shows no signal from the HDMI cable.", "Submitted", None),
@@ -212,6 +225,9 @@ def ensure_db(app):
             if not os.path.exists(app.config["DATABASE"]):
                 init_db()
                 seed_demo_reports()
+            else:
+                _migrate_sqlite(get_db())
+            close_db()
             return
         db = get_db()
         # Vercel 可能同時啟動好幾台機器，用 advisory lock 確保只有一台在建表、放資料

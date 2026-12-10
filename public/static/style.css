@@ -240,6 +240,74 @@ form.manage { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 2
 .manage-controls textarea { min-height: 60px; font-size: 13px; }
 .manage-controls button { margin-top: 12px; }
 
+/* ---------- 登入、註冊、Email（期末新增） ---------- */
+.auth-layout { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 32px; }
+.auth-layout > .card { margin: 0; }
+.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.label-row label { margin-bottom: 6px; }
+.small-link { font-size: 12px; font-weight: 500; }
+.auth-switch { margin-top: 18px; text-align: center; font-size: 13px; color: var(--muted); }
+.alert { margin-top: 16px; padding: 12px 14px; border-radius: var(--r); background: var(--danger-soft); color: var(--danger); font-size: 13px; line-height: 1.5; }
+.alert-action { margin-top: 4px; font-weight: 600; }
+.resend-card p { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--muted); }
+.resend-card p svg { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.resend-card button { margin-top: 14px; }
+.demo-accounts { width: 100%; max-width: 400px; padding: 20px 24px; }
+.demo-accounts h2 { font-size: 15px; }
+.demo-accounts > p { margin-top: 2px; font-size: 13px; }
+.demo-list { display: grid; gap: 8px; margin-top: 14px; }
+button.demo-account { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 0; margin: 0; padding: 12px; text-align: left; white-space: normal;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r); font-weight: 400; }
+button.demo-account:hover { background: var(--accent-soft); border-color: var(--accent-line); }
+.demo-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
+.demo-icon svg { width: 18px; height: 18px; }
+.demo-text { display: grid; gap: 1px; }
+.demo-text b { font-size: 13px; font-weight: 600; }
+.demo-text .mono { font-size: 12px; color: var(--accent-ink); }
+.demo-text small { font-size: 12px; color: var(--muted); }
+.demo-mail { margin-top: 18px; padding: 14px; border-radius: var(--r); background: var(--st-prog-bg); color: var(--st-prog-fg); font-size: 13px; }
+.demo-mail .label-caps { color: var(--st-prog-fg); }
+.demo-mail p + p { margin-top: 4px; }
+.demo-mail .btn { width: 100%; margin-top: 12px; }
+.auth-card .lead strong { color: var(--ink); }
+
+/* ---------- 照片 ---------- */
+.login-hint { margin: -6px 0 20px; }
+.photo-drop { display: flex; align-items: center; gap: 12px; margin: 0; padding: 14px 16px; border: 1.5px dashed #C9D0DB; border-radius: var(--r); background: var(--surface-2); color: var(--muted); font-weight: 400; cursor: pointer; transition: border-color .15s, background .15s; }
+.photo-drop:hover { border-color: var(--accent); background: var(--accent-soft); }
+.photo-drop svg { flex: none; width: 22px; height: 22px; color: var(--accent); }
+.photo-drop b { display: block; font-size: 14px; color: var(--ink); }
+.photo-drop small { display: block; font-size: 12px; }
+.photo-drop.is-invalid { border-color: var(--danger); }
+#photos:focus-visible + .photo-previews, .photo-drop:focus-within { outline: 3px solid rgba(35, 80, 210, .35); }
+.photo-previews { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 0; padding: 0; }
+.photo-previews li { position: relative; width: 96px; height: 96px; }
+.photo-previews img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--r); border: 1px solid var(--border); }
+button.photo-remove { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; background: var(--ink); color: #fff; font-size: 16px; line-height: 1; }
+button.photo-remove:hover { background: var(--danger); }
+.photos-label { margin-top: 24px !important; }
+.photo-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.photo-gallery a { display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--r); border: 1px solid var(--border); background: var(--surface-2); }
+.photo-gallery img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s; }
+.photo-gallery a:hover img { transform: scale(1.03); }
+
+/* ---------- 我的報修 ---------- */
+.mine-tag { padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-family: var(--font); font-size: 11px; font-weight: 600; }
+.my-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.my-item { margin: 0; padding: 18px 20px; border-left: 4px solid var(--st-sub-fg); }
+.my-item:has(.progress-note) { border-left-color: #E0A100; }
+.my-item.is-resolved { border-left-color: var(--st-res-fg); }
+.my-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.my-top a { font-size: 13px; }
+.my-item h2 { margin-top: 6px; font-size: 16px; }
+.my-item h2 a { color: var(--ink); }
+.my-item .meta-line { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.my-result { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: var(--r); background: var(--st-sub-bg); color: var(--st-sub-fg); font-size: 13px; }
+.my-result svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.is-resolved .my-result { background: var(--st-res-bg); color: var(--st-res-fg); }
+.my-result.progress-note { background: var(--st-prog-bg); color: var(--st-prog-fg); }
+.small { font-size: 13px; margin-top: 6px; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 860px) {
   .columns, .detail-grid, form.manage { grid-template-columns: 1fr; }
@@ -289,6 +357,9 @@ form.manage { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 2
   .form-actions > * { flex: 1; }
   .form-actions .btn-secondary { display: none; }
   .auth-card { padding: 24px; }
+  .auth-layout { padding-top: 8px; }
+  .demo-accounts { padding: 18px; }
+  .photo-gallery { grid-template-columns: repeat(2, 1fr); }
   .error-page { margin-top: 24px; }
   .error-page h1 { font-size: 28px; }
   .error-page .actions { gap: 8px; }

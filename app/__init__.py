@@ -2,15 +2,9 @@
 import hashlib
 import os
 
-from flask import Flask, redirect, render_template, request, url_for
+from flask import Flask, flash, redirect, render_template, url_for
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-
-def _api_keys_from_env():
-    """API_KEYS 環境變數，多把金鑰用逗號分隔。沒設定時給一把 Demo 金鑰（README 有寫）。"""
-    raw = os.environ.get("API_KEYS", "demo-key-123")
-    return {k.strip() for k in raw.split(",") if k.strip()}
 
 
 def _secret_key(database_url):
@@ -21,6 +15,13 @@ def _secret_key(database_url):
     if database_url:
         return hashlib.sha256(f"campusfix-session:{database_url}".encode()).hexdigest()
     return "dev-only-change-me"
+
+
+def _env_flag(name, default):
+    raw = os.environ.get(name)
+    if raw is None:
+        return bool(default)
+    return raw.strip().lower() in ("1", "true", "yes", "on")
 
 
 def create_app(test_config=None):
@@ -37,15 +38,23 @@ def create_app(test_config=None):
         SECRET_KEY=_secret_key(db_url),
         DATABASE=os.environ.get("DATABASE_PATH", default_sqlite),
         DATABASE_URL=db_url,  # 有值就用 Postgres（Neon），沒有就用 SQLite
-        API_KEYS=_api_keys_from_env(),
-        API_RATE_LIMIT=int(os.environ.get("API_RATE_LIMIT", "60")),
-        JSON_SORT_KEYS=False,
+        # 寄信（Email 驗證、忘記密碼、結案通知）；沒設定就是 Demo 模式，見 app/mail.py
+        MAIL_SERVER=os.environ.get("MAIL_SERVER", ""),
+        MAIL_PORT=os.environ.get("MAIL_PORT", "587"),
+        MAIL_USERNAME=os.environ.get("MAIL_USERNAME", ""),
+        MAIL_PASSWORD=os.environ.get("MAIL_PASSWORD", ""),
+        MAIL_FROM=os.environ.get("MAIL_FROM", ""),
+        # 沒設定 SMTP 時把驗證／重設連結顯示在畫面上：預設只在本機開；公開網站開了等於任何人都能重設密碼
+        MAIL_SHOW_LINKS=_env_flag("MAIL_SHOW_LINKS", default=not (db_url or os.environ.get("VERCEL"))),
+        # 登入頁顯示 Demo 帳號（上課 Demo 用）；正式使用時設 SHOW_DEMO_ACCOUNTS=0
+        SHOW_DEMO_ACCOUNTS=_env_flag("SHOW_DEMO_ACCOUNTS", default=True),
+        # 上傳照片的請求大小上限（Vercel 本身限制 4.5 MB；瀏覽器會先把照片縮小再上傳）
+        MAX_CONTENT_LENGTH=10 * 1024 * 1024,
     )
     if test_config is not None:
         # 測試一律用暫存的 SQLite，不會連到雲端資料庫
         app.config["DATABASE_URL"] = ""
         app.config.update(test_config)
-    app.json.sort_keys = False
 
     # Vercel 的檔案系統是唯讀的；用 Postgres 時不需要 instance 資料夾
     if not app.config["DATABASE_URL"] and not os.environ.get("VERCEL"):
@@ -57,13 +66,12 @@ def create_app(test_config=None):
         from werkzeug.middleware.proxy_fix import ProxyFix
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
-    from . import api, auth, db, reports, staff
+    from . import auth, db, reports, staff
 
     db.init_app(app)
     app.register_blueprint(auth.bp)
     app.register_blueprint(reports.bp)
     app.register_blueprint(staff.bp)
-    app.register_blueprint(api.bp)
 
     # 第一次啟動（例如剛部署到雲端）資料庫還是空的時候，自動建立並放入 Demo 資料
     if not app.config.get("TESTING"):
@@ -85,11 +93,15 @@ def create_app(test_config=None):
         """
         return render_template("errors/403.html"), 403
 
+    @app.errorhandler(413)
+    def too_large(error):
+        """上傳的照片太大（超過 MAX_CONTENT_LENGTH）時，顯示說明而不是預設的錯誤頁。"""
+        flash("The photos are too large. Please choose smaller photos (up to 3 photos, 3 MB each).")
+        return redirect(url_for("reports.new_report"))
+
     @app.errorhandler(404)
     def page_not_found(error):
-        """網頁端找不到的網址顯示有導覽列的 404 頁；API 路徑維持原本的回應，狀態碼一樣是 404。"""
-        if request.path.startswith("/api/"):
-            return error
+        """找不到的網址顯示有導覽列的 404 頁。"""
         return render_template("errors/404.html"), 404
 
     return app

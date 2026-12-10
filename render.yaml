@@ -12,7 +12,5 @@ services:
         value: 3.12.7
       - key: SECRET_KEY
         generateValue: true
-      - key: API_KEYS
-        generateValue: true
       - key: BEHIND_PROXY
         value: "1"

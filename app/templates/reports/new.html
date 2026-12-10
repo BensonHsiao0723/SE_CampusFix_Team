@@ -46,8 +46,11 @@
   {% endif %}
 </section>
 
-<form class="card form-card" method="post" novalidate>
+<form class="card form-card" method="post" enctype="multipart/form-data" novalidate id="report-form">
   <h2>New report</h2>
+  {% if not g.user %}
+  <p class="note login-hint">{{ icon('info') }}<span><a href="{{ url_for('auth.login', next=url_for('reports.new_report')) }}">Log in</a> first if you want to follow this report under <strong>My reports</strong>. You can also submit without an account.</span></p>
+  {% endif %}
   <div class="field">
     <label for="title">Title</label>
     <input id="title" name="title" value="{{ form.get('title', '') }}" placeholder="e.g. Projector not working" {% if errors.title %}class="is-invalid" aria-invalid="true"{% endif %}>
@@ -84,10 +87,90 @@
     {% if errors.description %}<p class="error">{{ errors.description }}</p>{% endif %}
   </div>
 
+  <div class="field">
+    <label for="photos">Photos <span class="hint">(optional, up to 3)</span></label>
+    <label class="photo-drop {% if errors.photos %}is-invalid{% endif %}" for="photos">
+      {{ icon('image') }}
+      <span><b>Add photos</b><small>JPEG, PNG or WebP. Large photos are resized automatically.</small></span>
+    </label>
+    <input id="photos" class="sr-only" name="photos" type="file" accept="image/*" multiple>
+    <ul class="photo-previews" id="photo-previews" hidden></ul>
+    {% if errors.photos %}<p class="error">{{ errors.photos }}</p>{% endif %}
+    {% if errors and not errors.photos and request.method == 'POST' and request.files.getlist('photos')|selectattr('filename')|list %}
+    <p class="hint">Please choose your photos again before submitting.</p>
+    {% endif %}
+  </div>
+
   <div class="form-actions">
     <a class="btn btn-secondary" href="{{ url_for('reports.list_reports') }}">Cancel</a>
     <button type="submit">Submit report</button>
   </div>
 </form>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* 選照片後：顯示縮圖，並在送出前把每張照片縮小成最長邊 1600px 的 JPEG。
+   手機拍的照片常常 3～8 MB，縮小後通常只有幾百 KB，上傳比較快，也不會超過雲端的大小限制。 */
+(function () {
+  var input = document.getElementById("photos");
+  var list = document.getElementById("photo-previews");
+  var MAX = 3, EDGE = 1600;
+  var files = [];
+
+  function render() {
+    list.innerHTML = "";
+    list.hidden = files.length === 0;
+    files.forEach(function (f, i) {
+      var li = document.createElement("li");
+      var img = document.createElement("img");
+      img.src = URL.createObjectURL(f);
+      img.alt = f.name;
+      var rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "photo-remove";
+      rm.setAttribute("aria-label", "Remove photo");
+      rm.textContent = "×";
+      rm.onclick = function () { files.splice(i, 1); sync(); render(); };
+      li.appendChild(img); li.appendChild(rm); list.appendChild(li);
+    });
+  }
+
+  function sync() {
+    var dt = new DataTransfer();
+    files.forEach(function (f) { dt.items.add(f); });
+    input.files = dt.files;
+  }
+
+  function shrink(file) {
+    return new Promise(function (resolve) {
+      if (!/^image\//.test(file.type) || file.type === "image/gif") return resolve(file);
+      var img = new Image();
+      img.onload = function () {
+        var scale = Math.min(1, EDGE / Math.max(img.width, img.height));
+        if (scale === 1 && file.size < 1024 * 1024) return resolve(file);
+        var c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (blob) {
+          if (!blob) return resolve(file);
+          resolve(new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }));
+        }, "image/jpeg", 0.82);
+      };
+      img.onerror = function () { resolve(file); };  // 瀏覽器讀不了的格式就原檔上傳，交給伺服器檢查
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  input.addEventListener("change", function () {
+    var picked = Array.prototype.slice.call(input.files);
+    Promise.all(picked.map(shrink)).then(function (small) {
+      files = files.concat(small).slice(0, MAX);
+      sync(); render();
+    });
+  });
+})();
+</script>
 {% endblock %}

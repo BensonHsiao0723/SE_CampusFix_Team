@@ -4,6 +4,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from .auth import staff_required
 from .constants import STATUS_RESOLVED, STATUSES
 from .db import get_db
+from .mail import send_email
 
 bp = Blueprint("staff", __name__, url_prefix="/staff")
 
@@ -32,7 +33,8 @@ def update_status(report_id):
     note = request.form.get("resolution_note", "").strip()  # 只有空白也算沒填
 
     db = get_db()
-    report = db.execute("SELECT id FROM reports WHERE id = ?", (report_id,)).fetchone()
+    report = db.execute("SELECT id, title, status, created_by FROM reports WHERE id = ?",
+                        (report_id,)).fetchone()
     if report is None:
         abort(404)  # 要改的報修不存在
 
@@ -55,5 +57,25 @@ def update_status(report_id):
         (new_status, note or None, report_id),
     )
     db.commit()
+    if new_status == STATUS_RESOLVED and report["status"] != STATUS_RESOLVED:
+        notify_reporter_resolved(report, note)
     flash(f"Report #{report_id} updated to {new_status}.")
     return redirect(url_for("staff.dashboard"))
+
+
+def notify_reporter_resolved(report, note):
+    """報修改成 Resolved 時，寄信通知送出報修的人（有登入送出、而且 Email 已驗證的才寄）。"""
+    if report["created_by"] is None:
+        return
+    user = get_db().execute(
+        "SELECT username, email, email_verified FROM users WHERE id = ?", (report["created_by"],)
+    ).fetchone()
+    if user is None or not user["email"] or not user["email_verified"]:
+        return
+    link = url_for("reports.detail", report_id=report["id"], _external=True)
+    send_email(
+        user["email"], f"Your report #{report['id']} has been resolved",
+        f"Hi {user['username']},\n\n"
+        f"Your report \"{report['title']}\" (#{report['id']}) is now Resolved.\n\n"
+        f"Resolution note: {note}\n\nDetails: {link}\n",
+    )
