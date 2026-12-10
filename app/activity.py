@@ -56,7 +56,7 @@ def load_events(report_id, include_internal):
            " FROM report_events e LEFT JOIN users u ON u.id = e.actor_id WHERE e.report_id = ?")
     if not include_internal:
         sql += " AND e.internal = 0"
-    return get_db().execute(sql + " ORDER BY e.id", (report_id,)).fetchall()
+    return get_db().execute(sql + " ORDER BY e.created_at, e.id", (report_id,)).fetchall()
 
 
 # ---------------------------------------------------------------- 站內通知
