@@ -40,6 +40,7 @@
         {% if is_staff %}
           <a href="{{ url_for('staff.dashboard') }}" {% if ep == 'staff.dashboard' %}aria-current="page"{% endif %}>{{ _('Staff') }}</a>
           <a href="{{ url_for('staff.analytics') }}" {% if ep == 'staff.analytics' %}aria-current="page"{% endif %}>{{ _('Analytics') }}</a>
+          <a href="{{ url_for('staff.qr_codes') }}" {% if ep == 'staff.qr_codes' %}aria-current="page"{% endif %}>{{ _('QR codes') }}</a>
         {% endif %}
         <span class="nav-divider" aria-hidden="true"></span>
         {% if g.user %}
